@@ -1,0 +1,28 @@
+CXX      ?= c++
+CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -O2 -pthread -MMD -MP \
+            -Isrc -I../vendor -I../vendor/asio/include -DASIO_STANDALONE
+
+APP_OBJS  := build/obj/src/main.o build/obj/src/health.o
+TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o build/obj/src/health.o
+
+.PHONY: build test clean
+
+build: build/server
+
+test: build/tests
+	./build/tests
+
+clean:
+	rm -rf build
+
+build/server: $(APP_OBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+build/tests: $(TEST_OBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+build/obj/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+-include $(APP_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
