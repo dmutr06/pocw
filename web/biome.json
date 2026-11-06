@@ -1,0 +1,6 @@
+{
+  "files": { "includes": ["**", "!dist", "!node_modules"] },
+  "formatter": { "indentStyle": "space" },
+  "linter": { "enabled": true },
+  "css": { "parser": { "tailwindDirectives": true } }
+}
