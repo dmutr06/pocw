@@ -10,6 +10,13 @@ A containerized search engine over English text: a custom C++ thread pool builds
 - **Run:** Docker Compose (Linux ARM64) with `backend` and `ollama` services.
 - **Tests:** doctest, Vitest, Playwright, ThreadSanitizer.
 
+## Layout
+
+- `server/`: C++ search server.
+- `cli/`: C++ command-line client.
+- `web/`: React app.
+- `vendor/`: third-party sources.
+
 ## Run
 
 ```text
