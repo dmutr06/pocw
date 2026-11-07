@@ -3,7 +3,9 @@ CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -O2 -pthread -MMD -MP \
             -Isrc -I../vendor -I../vendor/asio/include -DASIO_STANDALONE
 
 APP_OBJS  := build/obj/src/main.o build/obj/src/health.o
-TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o build/obj/src/health.o
+TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
+             build/obj/tests/tokenizer_test.o \
+             build/obj/src/health.o build/obj/src/tokenizer.o
 
 .PHONY: build test clean
 
