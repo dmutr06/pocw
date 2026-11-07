@@ -5,8 +5,9 @@ CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -O2 -pthread -MMD -MP \
 APP_OBJS  := build/obj/src/main.o build/obj/src/health.o
 TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
              build/obj/tests/tokenizer_test.o build/obj/tests/thread_pool_test.o \
+             build/obj/tests/index_test.o \
              build/obj/src/health.o build/obj/src/tokenizer.o \
-             build/obj/src/thread_pool.o
+             build/obj/src/thread_pool.o build/obj/src/index.o
 
 .PHONY: build test clean
 
