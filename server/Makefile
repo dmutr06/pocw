@@ -2,15 +2,19 @@ CXX      ?= c++
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -O2 -pthread -MMD -MP \
             -Isrc -I../vendor -I../vendor/asio/include -DASIO_STANDALONE
 
-APP_OBJS  := build/obj/src/main.o build/obj/src/health.o
+APP_OBJS  := build/obj/src/main.o build/obj/src/api.o build/obj/src/health.o \
+             build/obj/src/search_service.o build/obj/src/index.o \
+             build/obj/src/ranking.o build/obj/src/tokenizer.o \
+             build/obj/src/thread_pool.o build/obj/src/directory_document_source.o
 TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
              build/obj/tests/tokenizer_test.o build/obj/tests/thread_pool_test.o \
              build/obj/tests/index_test.o build/obj/tests/ranking_test.o \
              build/obj/tests/search_service_test.o build/obj/tests/document_source_test.o \
+             build/obj/tests/api_test.o \
              build/obj/src/health.o build/obj/src/tokenizer.o \
              build/obj/src/thread_pool.o build/obj/src/index.o \
              build/obj/src/ranking.o build/obj/src/search_service.o \
-             build/obj/src/directory_document_source.o
+             build/obj/src/directory_document_source.o build/obj/src/api.o
 
 .PHONY: build test clean
 
