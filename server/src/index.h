@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -27,6 +28,12 @@ public:
     // Parallel build with the same observable result for any worker count.
     static Index build(const std::vector<Document>& documents, std::size_t workers);
 
+    // Reads each document only while indexing it, so texts are not all held in
+    // memory. Document IDs define enumeration order.
+    static Index build(const std::vector<std::string>& document_ids,
+                       const std::function<std::string(std::string_view)>& read_document,
+                       std::size_t workers);
+
     std::size_t document_count() const noexcept;
     const std::string& document_id(std::size_t document) const;
     std::size_t document_length(std::size_t document) const;
@@ -39,6 +46,10 @@ public:
 
 private:
     Index() = default;
+
+    static Index build_impl(const std::vector<std::string>& document_ids,
+                            const std::function<std::string(std::size_t)>& load_text,
+                            std::size_t workers);
 
     static constexpr std::size_t shard_count = 16;
     using PostingMap = std::unordered_map<std::string, std::vector<Posting>>;

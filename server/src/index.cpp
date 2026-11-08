@@ -24,22 +24,44 @@ std::size_t shard_for(std::string_view term, std::size_t shard_count) {
 }
 
 Index Index::build(const std::vector<Document>& documents, std::size_t workers) {
-    Index index;
-    index.document_ids_.reserve(documents.size());
-    index.document_lengths_.assign(documents.size(), 0);
+    std::vector<std::string> document_ids;
+    document_ids.reserve(documents.size());
     for (const auto& document : documents) {
-        index.document_ids_.push_back(document.id);
+        document_ids.push_back(document.id);
     }
+    return build_impl(
+        document_ids,
+        [&documents](std::size_t document) { return documents[document].text; },
+        workers);
+}
+
+Index Index::build(const std::vector<std::string>& document_ids,
+                   const std::function<std::string(std::string_view)>& read_document,
+                   std::size_t workers) {
+    return build_impl(
+        document_ids,
+        [&document_ids, &read_document](std::size_t document) {
+            return read_document(document_ids[document]);
+        },
+        workers);
+}
+
+Index Index::build_impl(const std::vector<std::string>& document_ids,
+                        const std::function<std::string(std::size_t)>& load_text,
+                        std::size_t workers) {
+    Index index;
+    index.document_ids_ = document_ids;
+    index.document_lengths_.assign(document_ids.size(), 0);
 
     std::array<BuildShard, shard_count> shards;
     const std::size_t queue_capacity = std::max<std::size_t>(1, workers * 4);
     ThreadPool pool(workers, queue_capacity);
 
     std::vector<std::future<void>> pending;
-    pending.reserve(documents.size());
-    for (std::size_t document = 0; document < documents.size(); ++document) {
-        pending.push_back(pool.submit([&documents, &shards, &index, document] {
-            const auto tokens = tokenize(documents[document].text);
+    pending.reserve(document_ids.size());
+    for (std::size_t document = 0; document < document_ids.size(); ++document) {
+        pending.push_back(pool.submit([&load_text, &shards, &index, document] {
+            const auto tokens = tokenize(load_text(document));
             index.document_lengths_[document] = static_cast<std::uint32_t>(tokens.size());
 
             std::unordered_map<std::string, std::uint32_t> counts;
