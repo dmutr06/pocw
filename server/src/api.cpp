@@ -48,6 +48,14 @@ std::string trim_ascii(std::string_view text) {
     return std::string(text.substr(begin, end - begin));
 }
 
+std::size_t utf8_length(std::string_view text) {
+    std::size_t characters = 0;
+    for (const char byte : text) {
+        if ((static_cast<unsigned char>(byte) & 0xC0) != 0x80) ++characters;
+    }
+    return characters;
+}
+
 std::optional<crow::json::rvalue> parse_object(std::string_view body, HttpResponse& error) {
     if (body.size() > max_body_size) {
         error = invalid_request("request body must be at most 1 MiB");
@@ -112,7 +120,7 @@ bool parse_query(const crow::json::rvalue& body, std::string& query, HttpRespons
         error = invalid_request("query must be a nonempty string");
         return false;
     }
-    if (query.size() > max_query_length) {
+    if (utf8_length(query) > max_query_length) {
         error = invalid_request("query must be at most 512 characters");
         return false;
     }

@@ -219,6 +219,25 @@ TEST_CASE("search accepts a query at the length limit") {
     CHECK(error_code(response) == "index_unavailable");
 }
 
+TEST_CASE("query limit counts characters, not bytes") {
+    FakeSource source({{"a.txt", "alpha"}});
+    SearchService service(source, 2);
+    Api api(service);
+
+    std::string at_limit;
+    for (int i = 0; i < 512; ++i) at_limit += "é";
+    const auto accepted =
+        api.search("{\"query\":\"" + at_limit + "\",\"mode\":\"keyword\"}");
+    CHECK(accepted.status == 503);
+
+    std::string over_limit;
+    for (int i = 0; i < 513; ++i) over_limit += "é";
+    const auto rejected =
+        api.search("{\"query\":\"" + over_limit + "\",\"mode\":\"keyword\"}");
+    CHECK(rejected.status == 400);
+    CHECK(error_code(rejected) == "invalid_request");
+}
+
 TEST_CASE("search reports an unavailable index") {
     FakeSource source({{"a.txt", "alpha"}});
     SearchService service(source, 2);
