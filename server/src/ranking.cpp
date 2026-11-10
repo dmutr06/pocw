@@ -21,6 +21,10 @@ bool is_ascii_space(unsigned char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
 }
 
+bool is_utf8_continuation(unsigned char c) {
+    return (c & 0xC0) == 0x80;
+}
+
 std::string lowercase_ascii(std::string_view text) {
     std::string result;
     result.reserve(text.size());
@@ -77,8 +81,16 @@ std::string make_snippet(std::string_view text, const std::vector<std::string>& 
     }
 
     const std::size_t anchor = match == std::string::npos ? 0 : match;
-    const std::size_t start = anchor > snippet_lead ? anchor - snippet_lead : 0;
-    const std::size_t end = std::min(normalized.size(), start + snippet_length);
+    std::size_t start = anchor > snippet_lead ? anchor - snippet_lead : 0;
+    while (start < normalized.size() &&
+           is_utf8_continuation(static_cast<unsigned char>(normalized[start]))) {
+        ++start;
+    }
+    std::size_t end = std::min(normalized.size(), start + snippet_length);
+    while (end < normalized.size() &&
+           is_utf8_continuation(static_cast<unsigned char>(normalized[end]))) {
+        --end;
+    }
 
     std::string snippet;
     if (start > 0) snippet += "...";
