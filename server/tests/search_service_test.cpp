@@ -112,7 +112,12 @@ TEST_CASE("rejects overlapping builds and hides the index during a build") {
     listed.wait();
     CHECK(service.stats().state == IndexState::building);
     CHECK_THROWS_AS(service.build(1), BuildInProgress);
-    CHECK_THROWS_AS(service.keyword_search("alpha", 20), IndexUnavailable);
+    try {
+        service.keyword_search("alpha", 20);
+        FAIL("expected IndexUnavailable");
+    } catch (const IndexUnavailable& exception) {
+        CHECK(std::string(exception.what()) == "Index build in progress");
+    }
 
     release_promise.set_value();
     built.wait();

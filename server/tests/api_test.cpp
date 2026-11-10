@@ -147,6 +147,12 @@ TEST_CASE("build reports an overlapping build") {
     CHECK(response.status == 409);
     CHECK(error_code(response) == "build_in_progress");
 
+    const auto search = api.search(R"({"query":"alpha","mode":"keyword"})");
+    CHECK(search.status == 503);
+    const auto search_body = parse(search);
+    CHECK(std::string(search_body["error"]["code"].s()) == "index_unavailable");
+    CHECK(std::string(search_body["error"]["message"].s()) == "Index build in progress");
+
     release_promise.set_value();
     builder.join();
 }

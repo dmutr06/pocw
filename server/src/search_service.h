@@ -38,7 +38,7 @@ public:
 
 class IndexUnavailable : public std::runtime_error {
 public:
-    IndexUnavailable() : std::runtime_error("Build the index before searching") {}
+    explicit IndexUnavailable(const std::string& message) : std::runtime_error(message) {}
 };
 
 // Owns the build lifecycle and the published index. One build may run at a

@@ -54,12 +54,15 @@ BuildSummary SearchService::build(std::size_t threads) {
 std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
                                                         std::size_t limit) const {
     std::shared_ptr<const Index> index;
+    bool building = false;
     {
         std::lock_guard lock(lifecycle_mutex_);
         index = index_;
+        building = stats_.state == IndexState::building;
     }
     if (!index) {
-        throw IndexUnavailable();
+        if (building) throw IndexUnavailable("Index build in progress");
+        throw IndexUnavailable("Build the index before searching");
     }
 
     return rank(*index, query, limit,
