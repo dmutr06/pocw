@@ -20,6 +20,9 @@ public:
     HttpResponse search(std::string_view body) const;
     HttpResponse stats() const;
 
+    HttpResponse route_error(int status) const;
+    HttpResponse internal_error() const;
+
 private:
     SearchService& service_;
 };

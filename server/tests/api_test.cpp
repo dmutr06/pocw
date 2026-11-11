@@ -281,6 +281,25 @@ TEST_CASE("search failures during snippet reads return an internal error") {
     CHECK(error_code(response) == "internal_error");
 }
 
+TEST_CASE("routing and internal errors use the documented envelope") {
+    FakeSource source({});
+    SearchService service(source, 2);
+    Api api(service);
+
+    const auto not_found = api.route_error(404);
+    CHECK(not_found.status == 404);
+    CHECK(error_code(not_found) == "not_found");
+    CHECK(not_found.content_type == "application/json");
+
+    const auto method = api.route_error(405);
+    CHECK(method.status == 405);
+    CHECK(error_code(method) == "method_not_allowed");
+
+    const auto internal = api.internal_error();
+    CHECK(internal.status == 500);
+    CHECK(error_code(internal) == "internal_error");
+}
+
 TEST_CASE("stats are zero before the first build") {
     FakeSource source({});
     SearchService service(source, 2);

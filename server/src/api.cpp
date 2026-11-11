@@ -229,3 +229,14 @@ HttpResponse Api::stats() const {
     response["index_state"] = state_name(stats.state);
     return json_response(200, std::move(response));
 }
+
+HttpResponse Api::route_error(int status) const {
+    if (status == 405) {
+        return error_response(405, "method_not_allowed", "Method not allowed");
+    }
+    return error_response(404, "not_found", "Not found");
+}
+
+HttpResponse Api::internal_error() const {
+    return error_response(500, "internal_error", "Internal server error");
+}
