@@ -1,7 +1,7 @@
 #include <charconv>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <exception>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -11,15 +11,10 @@
 
 #include "api.h"
 #include "directory_document_source.h"
+#include "routes.h"
 #include "search_service.h"
 
 namespace {
-
-crow::response to_crow(const HttpResponse& source) {
-    crow::response response(source.status, source.body);
-    response.set_header("Content-Type", source.content_type);
-    return response;
-}
 
 int parse_port(const char* value) {
     if (!value) return 8080;
@@ -55,34 +50,7 @@ int main() {
 
     crow::SimpleApp app;
 
-    CROW_ROUTE(app, "/api/health")([&api] { return to_crow(api.health()); });
-
-    CROW_ROUTE(app, "/api/index")
-        .methods(crow::HTTPMethod::Post)([&api](const crow::request& request) {
-            return to_crow(api.build(request.body));
-        });
-
-    CROW_ROUTE(app, "/api/search")
-        .methods(crow::HTTPMethod::Post)([&api](const crow::request& request) {
-            return to_crow(api.search(request.body));
-        });
-
-    CROW_ROUTE(app, "/api/stats")([&api] { return to_crow(api.stats()); });
-
-    CROW_CATCHALL_ROUTE(app)([&api](const crow::request&, crow::response& response) {
-        response = to_crow(api.route_error(response.code));
-    });
-
-    app.exception_handler([&api](crow::response& response) {
-        try {
-            throw;
-        } catch (const std::exception& exception) {
-            CROW_LOG_ERROR << "uncaught exception: " << exception.what();
-        } catch (...) {
-            CROW_LOG_ERROR << "uncaught unknown exception";
-        }
-        response = to_crow(api.internal_error());
-    });
+    register_routes(app, api);
 
     app.bindaddr(host).port(static_cast<std::uint16_t>(port)).multithreaded().run();
 }
