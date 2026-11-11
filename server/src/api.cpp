@@ -164,6 +164,9 @@ HttpResponse Api::build(std::string_view body) {
 
     std::size_t threads = 0;
     if (!parse_threads(*parsed, threads, error)) return error;
+    if (threads > service_.max_workers()) {
+        return invalid_request("threads must be a positive integer within the worker limit");
+    }
 
     try {
         const auto summary = service_.build(threads);
@@ -174,8 +177,6 @@ HttpResponse Api::build(std::string_view body) {
         return json_response(200, std::move(response));
     } catch (const BuildInProgress&) {
         return error_response(409, "build_in_progress", "Index build already running");
-    } catch (const std::invalid_argument& exception) {
-        return invalid_request(exception.what());
     } catch (const std::exception&) {
         return error_response(500, "build_failed", "Index build failed");
     }

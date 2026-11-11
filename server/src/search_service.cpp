@@ -73,3 +73,7 @@ IndexStats SearchService::stats() const {
     std::lock_guard lock(lifecycle_mutex_);
     return stats_;
 }
+
+std::size_t SearchService::max_workers() const noexcept {
+    return max_workers_;
+}

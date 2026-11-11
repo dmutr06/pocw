@@ -3,6 +3,7 @@
 #include <atomic>
 #include <future>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -28,6 +29,7 @@ public:
     }
 
     std::string read(std::string_view id) const override {
+        if (invalid_argument_.load()) throw std::invalid_argument("deep build bug");
         if (fail_.load()) throw std::runtime_error("read failed");
         const auto it = documents_.find(std::string(id));
         if (it == documents_.end()) throw std::runtime_error("missing document");
@@ -35,10 +37,12 @@ public:
     }
 
     void fail_reads(bool value) { fail_.store(value); }
+    void fail_with_invalid_argument(bool value) { invalid_argument_.store(value); }
 
 private:
     std::map<std::string, std::string> documents_;
     std::atomic<bool> fail_{false};
+    std::atomic<bool> invalid_argument_{false};
 };
 
 class BlockingSource : public DocumentSource {
@@ -167,6 +171,17 @@ TEST_CASE("build failures return an internal error") {
     CHECK(response.status == 500);
     CHECK(error_code(response) == "build_failed");
     CHECK(service.stats().state == IndexState::failed);
+}
+
+TEST_CASE("deep build invalid argument errors return an internal error") {
+    FakeSource source({{"a.txt", "alpha"}});
+    source.fail_with_invalid_argument(true);
+    SearchService service(source, 2);
+    Api api(service);
+
+    const auto response = api.build(R"({"threads":1})");
+    CHECK(response.status == 500);
+    CHECK(error_code(response) == "build_failed");
 }
 
 TEST_CASE("search returns ranked results and timing") {

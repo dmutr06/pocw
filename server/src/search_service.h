@@ -55,6 +55,7 @@ public:
     std::vector<SearchResult> keyword_search(std::string_view query, std::size_t limit) const;
 
     IndexStats stats() const;
+    std::size_t max_workers() const noexcept;
 
 private:
     DocumentSource& documents_;
