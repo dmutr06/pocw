@@ -10,7 +10,9 @@
 #include "crow/crow_all.h"
 
 #include "api.h"
+#include "cached_probe.h"
 #include "directory_document_source.h"
+#include "ollama_client.h"
 #include "routes.h"
 #include "search_service.h"
 
@@ -46,7 +48,15 @@ int main() {
 
     DirectoryDocumentSource documents(dataset);
     SearchService service(documents, max_workers);
-    Api api(service);
+    OllamaConfig ollama_config;
+    if (const char* url = std::getenv("OLLAMA_URL"); url && *url) ollama_config.url = url;
+    if (const char* model = std::getenv("OLLAMA_MODEL"); model && *model) {
+        ollama_config.model = model;
+    }
+    OllamaClient ollama(ollama_config);
+    CachedProbe ollama_probe([&ollama] { return ollama.reachable(); }, std::chrono::seconds(5));
+
+    Api api(service, [&ollama_probe] { return ollama_probe.get(); });
 
     crow::SimpleApp app;
 

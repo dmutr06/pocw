@@ -151,10 +151,11 @@ const char* state_name(IndexState state) {
 
 }
 
-Api::Api(SearchService& service) : service_(service) {}
+Api::Api(SearchService& service, std::function<bool()> ollama_available)
+    : service_(service), ollama_available_(std::move(ollama_available)) {}
 
 HttpResponse Api::health() const {
-    return HttpResponse{200, health_json(false), "application/json"};
+    return HttpResponse{200, health_json(ollama_available_()), "application/json"};
 }
 
 HttpResponse Api::build(std::string_view body) {

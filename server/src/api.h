@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -13,7 +14,10 @@ struct HttpResponse {
 
 class Api {
 public:
-    explicit Api(SearchService& service);
+    // `ollama_available` backs the health response; it is called per request,
+    // so it should be cheap (see CachedProbe).
+    explicit Api(SearchService& service,
+                 std::function<bool()> ollama_available = [] { return false; });
 
     HttpResponse health() const;
     HttpResponse build(std::string_view body);
@@ -25,4 +29,5 @@ public:
 
 private:
     SearchService& service_;
+    std::function<bool()> ollama_available_;
 };

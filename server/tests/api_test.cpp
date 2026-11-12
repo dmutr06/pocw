@@ -90,6 +90,17 @@ TEST_CASE("health reports status and ollama availability") {
     CHECK(body["ollama"].b() == false);
 }
 
+TEST_CASE("health reflects the ollama probe") {
+    FakeSource source({});
+    SearchService service(source, 2);
+    bool available = true;
+    Api api(service, [&] { return available; });
+
+    CHECK(parse(api.health())["ollama"].b() == true);
+    available = false;
+    CHECK(parse(api.health())["ollama"].b() == false);
+}
+
 TEST_CASE("build returns the summary and updates stats") {
     FakeSource source({{"a.txt", "alpha"}});
     SearchService service(source, 2);
