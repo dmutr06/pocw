@@ -54,10 +54,14 @@ public:
 
     std::vector<SearchResult> keyword_search(std::string_view query, std::size_t limit) const;
 
+    void ensure_available() const;
+
     IndexStats stats() const;
     std::size_t max_workers() const noexcept;
 
 private:
+    std::shared_ptr<const Index> published() const;
+
     DocumentSource& documents_;
     const std::size_t max_workers_;
 

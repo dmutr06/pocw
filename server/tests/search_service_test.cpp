@@ -168,3 +168,12 @@ TEST_CASE("searches are unavailable before the first build") {
 
     CHECK_THROWS_AS(service.keyword_search("alpha", 20), IndexUnavailable);
 }
+
+TEST_CASE("ensure_available throws until an index is published") {
+    FakeSource source({{"a.txt", "alpha"}});
+    SearchService service(source, 2);
+
+    CHECK_THROWS_AS(service.ensure_available(), IndexUnavailable);
+    service.build(1);
+    CHECK_NOTHROW(service.ensure_available());
+}

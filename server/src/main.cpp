@@ -13,7 +13,10 @@
 #include "cached_probe.h"
 #include "directory_document_source.h"
 #include "ollama_client.h"
+#include "query_expander.h"
 #include "routes.h"
+#include "search_socket.h"
+#include "ws_pipeline.h"
 #include "search_service.h"
 
 namespace {
@@ -56,11 +59,17 @@ int main() {
     OllamaClient ollama(ollama_config);
     CachedProbe ollama_probe([&ollama] { return ollama.reachable(); }, std::chrono::seconds(5));
 
+    QueryExpander expander(ollama, {});
+    SearchPipeline pipeline(service, expander);
+    ThreadPool search_executor(max_workers, 64);
+    SearchSocket socket(pipeline, search_executor);
+
     Api api(service, [&ollama_probe] { return ollama_probe.get(); });
 
     crow::SimpleApp app;
 
     register_routes(app, api);
+    socket.attach(app);
 
     app.bindaddr(host).port(static_cast<std::uint16_t>(port)).multithreaded().run();
 }

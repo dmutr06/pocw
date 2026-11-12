@@ -51,8 +51,7 @@ BuildSummary SearchService::build(std::size_t threads) {
     }
 }
 
-std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
-                                                        std::size_t limit) const {
+std::shared_ptr<const Index> SearchService::published() const {
     std::shared_ptr<const Index> index;
     bool building = false;
     {
@@ -64,7 +63,16 @@ std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
         if (building) throw IndexUnavailable("Index build in progress");
         throw IndexUnavailable("Build the index before searching");
     }
+    return index;
+}
 
+void SearchService::ensure_available() const {
+    published();
+}
+
+std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
+                                                        std::size_t limit) const {
+    const auto index = published();
     return rank(*index, query, limit,
                 [this](std::string_view id) { return documents_.read(id); });
 }
