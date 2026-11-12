@@ -11,12 +11,9 @@
 #include "crow/crow_all.h"
 
 #include "health.h"
+#include "wire_format.h"
 
 namespace {
-
-constexpr std::size_t max_body_size = 1024 * 1024;
-constexpr std::size_t max_query_length = 512;
-constexpr std::size_t result_limit = 20;
 
 HttpResponse json_response(int status, crow::json::wvalue body) {
     return HttpResponse{status, body.dump(), "application/json"};
@@ -34,26 +31,6 @@ HttpResponse error_response(int status, std::string code, std::string message) {
 
 HttpResponse invalid_request(std::string message) {
     return error_response(400, "invalid_request", std::move(message));
-}
-
-std::string trim_ascii(std::string_view text) {
-    const auto is_space = [](char c) {
-        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-    };
-
-    std::size_t begin = 0;
-    std::size_t end = text.size();
-    while (begin < end && is_space(text[begin])) ++begin;
-    while (end > begin && is_space(text[end - 1])) --end;
-    return std::string(text.substr(begin, end - begin));
-}
-
-std::size_t utf8_length(std::string_view text) {
-    std::size_t characters = 0;
-    for (const char byte : text) {
-        if ((static_cast<unsigned char>(byte) & 0xC0) != 0x80) ++characters;
-    }
-    return characters;
 }
 
 std::optional<crow::json::rvalue> parse_object(std::string_view body, HttpResponse& error) {
@@ -110,18 +87,8 @@ bool parse_threads(const crow::json::rvalue& body, std::size_t& threads, HttpRes
 }
 
 bool parse_query(const crow::json::rvalue& body, std::string& query, HttpResponse& error) {
-    if (!body.has("query") || body["query"].t() != crow::json::type::String) {
-        error = invalid_request("query must be a nonempty string");
-        return false;
-    }
-
-    query = trim_ascii(static_cast<std::string>(body["query"].s()));
-    if (query.empty()) {
-        error = invalid_request("query must be a nonempty string");
-        return false;
-    }
-    if (utf8_length(query) > max_query_length) {
-        error = invalid_request("query must be at most 512 characters");
+    if (const auto message = read_query(body, query)) {
+        error = invalid_request(*message);
         return false;
     }
     return true;
@@ -199,18 +166,8 @@ HttpResponse Api::search(std::string_view body) const {
                                    std::chrono::steady_clock::now() - started)
                                    .count();
 
-        crow::json::wvalue::list result_list;
-        result_list.reserve(results.size());
-        for (const auto& result : results) {
-            crow::json::wvalue item;
-            item["doc_id"] = result.document_id;
-            item["score"] = result.score;
-            item["snippet"] = result.snippet;
-            result_list.push_back(std::move(item));
-        }
-
         crow::json::wvalue response;
-        response["results"] = std::move(result_list);
+        response["results"] = results_to_json(results);
         response["time_ms"] = elapsed;
         return json_response(200, std::move(response));
     } catch (const IndexUnavailable& exception) {

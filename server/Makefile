@@ -2,7 +2,7 @@ CXX      ?= c++
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -O2 -pthread -MMD -MP \
             -Isrc -I../vendor -I../vendor/asio/include -DASIO_STANDALONE
 
-APP_OBJS  := build/obj/src/main.o build/obj/src/routes.o build/obj/src/api.o build/obj/src/query_expander.o build/obj/src/ollama_client.o build/obj/src/cached_probe.o build/obj/src/health.o \
+APP_OBJS  := build/obj/src/main.o build/obj/src/routes.o build/obj/src/wire_format.o build/obj/src/api.o build/obj/src/query_expander.o build/obj/src/ollama_client.o build/obj/src/cached_probe.o build/obj/src/health.o \
              build/obj/src/search_service.o build/obj/src/index.o \
              build/obj/src/ranking.o build/obj/src/tokenizer.o \
              build/obj/src/thread_pool.o build/obj/src/directory_document_source.o
@@ -13,7 +13,7 @@ TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
              build/obj/tests/api_test.o build/obj/tests/routes_test.o \
              build/obj/tests/query_expander_test.o build/obj/tests/cached_probe_test.o \
              build/obj/tests/ollama_client_test.o \
-             build/obj/src/routes.o build/obj/src/query_expander.o \
+             build/obj/src/routes.o build/obj/src/wire_format.o build/obj/src/query_expander.o \
              build/obj/src/ollama_client.o build/obj/src/cached_probe.o \
              build/obj/src/health.o build/obj/src/tokenizer.o \
              build/obj/src/thread_pool.o build/obj/src/index.o \
