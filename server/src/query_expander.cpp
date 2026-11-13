@@ -1,5 +1,6 @@
 #include "query_expander.h"
 
+#include <atomic>
 #include <future>
 #include <memory>
 #include <unordered_set>
@@ -52,8 +53,15 @@ QueryExpander::QueryExpander(TextGenerator& generator, ExpanderConfig config)
 ExpansionResult QueryExpander::expand(const std::string& query) {
     auto output = std::make_shared<std::promise<std::optional<std::string>>>();
     auto answer = output->get_future();
+    auto abandoned = std::make_shared<std::atomic<bool>>(false);
 
-    const auto admitted = pool_.try_submit([this, output, prompt = make_prompt(query)] {
+    // The task owns its promise, so a timed-out request is safe. A request
+    // abandoned before it starts is skipped instead of spending a generation.
+    const auto admitted = pool_.try_submit([this, output, abandoned, prompt = make_prompt(query)] {
+        if (abandoned->load()) {
+            output->set_value(std::nullopt);
+            return;
+        }
         try {
             output->set_value(generator_.generate(prompt));
         } catch (...) {
@@ -63,6 +71,7 @@ ExpansionResult QueryExpander::expand(const std::string& query) {
     if (!admitted) return fallback(FallbackReason::busy);
 
     if (answer.wait_for(config_.timeout) != std::future_status::ready) {
+        abandoned->store(true);
         return fallback(FallbackReason::timeout);
     }
 

@@ -1,5 +1,6 @@
 #include "doctest/doctest.h"
 
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <optional>
@@ -31,6 +32,7 @@ public:
         : gate_(std::move(gate)), entered_(std::move(entered)) {}
 
     std::optional<std::string> generate(const std::string&) override {
+        ++calls;
         if (!signalled_) {
             signalled_ = true;
             entered_.set_value();
@@ -38,6 +40,8 @@ public:
         gate_.wait();
         return "extra";
     }
+
+    std::atomic<int> calls{0};
 
 private:
     std::shared_future<void> gate_;
@@ -149,4 +153,22 @@ TEST_CASE("concurrent expansions all complete") {
     for (int i = 0; i < 20; ++i) {
         CHECK(expander.expand("query").added_terms == std::vector<std::string>{"extra"});
     }
+}
+
+TEST_CASE("requests abandoned while queued never reach the generator") {
+    std::promise<void> gate;
+    std::promise<void> entered;
+    auto entered_future = entered.get_future();
+    BlockingGenerator generator(gate.get_future().share(), std::move(entered));
+    {
+        QueryExpander expander(generator, {std::chrono::milliseconds(20), 2});
+
+        CHECK(expander.expand("one").reason == FallbackReason::timeout);
+        entered_future.wait();
+        CHECK(expander.expand("two").reason == FallbackReason::timeout);
+
+        gate.set_value();
+    }  // destruction drains the queue
+
+    CHECK(generator.calls == 1);
 }
