@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 
+#include "wire_format.h"
+
 namespace {
 
 // Per-connection state shared between Crow's I/O thread and the worker that
@@ -51,6 +53,7 @@ SearchSocket::SearchSocket(SearchPipeline& pipeline, ThreadPool& executor)
 
 void SearchSocket::attach(crow::SimpleApp& app) {
     CROW_WEBSOCKET_ROUTE(app, "/ws/search")
+        .max_payload(max_body_size)
         .onopen([](crow::websocket::connection& connection) {
             connection.userdata(new SessionHandle(std::make_shared<Session>(connection)));
         })

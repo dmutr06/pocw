@@ -143,3 +143,15 @@ TEST_CASE("a client that leaves mid-pipeline does not break the server") {
     while (second.read(message) == httplib::ws::Text) ++received;
     CHECK(received == 3);
 }
+
+TEST_CASE("oversized websocket messages are refused") {
+    Server server(open_gate());
+
+    httplib::ws::WebSocketClient client(server.url());
+    client.set_read_timeout(std::chrono::seconds(5));
+    REQUIRE(client.connect());
+    client.send(std::string(2 * 1024 * 1024, 'x'));
+
+    std::string message;
+    CHECK(client.read(message) != httplib::ws::Text);
+}
