@@ -172,3 +172,72 @@ TEST_CASE("reads snippets only for returned results") {
     REQUIRE(results.size() == 1);
     CHECK(reads == 1);
 }
+
+TEST_CASE("expanded terms count less than original terms") {
+    const std::unordered_map<std::string, std::string> texts = {
+        {"a.txt", "parallel computing"},
+        {"b.txt", "distributed processing systems"},
+        {"c.txt", "unrelated"},
+    };
+    const auto index = Index::build({{"a.txt", texts.at("a.txt")},
+                                     {"b.txt", texts.at("b.txt")},
+                                     {"c.txt", texts.at("c.txt")}},
+                                    1);
+
+    const auto results = rank_expanded(index, "parallel computing",
+                                       {"distributed", "processing", "systems"}, 0.3, 10,
+                                       reader_for(texts));
+
+    REQUIRE(results.size() == 2);
+    CHECK(results[0].document_id == "a.txt");
+    CHECK(results[1].document_id == "b.txt");
+    // Same idf for every term here, so b scores 3 * 0.3 of a single original term.
+    CHECK(results[1].score == doctest::Approx(results[0].score / 2.0 * 3.0 * 0.3));
+}
+
+TEST_CASE("an expanded term that repeats an original term keeps its full weight") {
+    const std::unordered_map<std::string, std::string> texts = {
+        {"a.txt", "whale"},
+        {"b.txt", "ocean"},
+    };
+    const auto index = Index::build({{"a.txt", "whale"}, {"b.txt", "ocean"}}, 1);
+
+    const auto plain = rank(index, "whale", 10, reader_for(texts));
+    const auto expanded = rank_expanded(index, "whale", {"whale", "Ocean"}, 0.3, 10,
+                                        reader_for(texts));
+
+    REQUIRE(plain.size() == 1);
+    REQUIRE(expanded.size() == 2);
+    CHECK(expanded[0].document_id == "a.txt");
+    CHECK(expanded[0].score == doctest::Approx(plain[0].score));
+    CHECK(expanded[1].score == doctest::Approx(plain[0].score * 0.3));
+}
+
+TEST_CASE("snippets prefer original terms over expanded ones") {
+    const std::string text = "ocean " + std::string(300, 'x') + " whale tale";
+    const std::unordered_map<std::string, std::string> texts = {{"a.txt", text}};
+    const auto index = Index::build({{"a.txt", text}}, 1);
+
+    const auto results = rank_expanded(index, "whale", {"ocean"}, 0.3, 10, reader_for(texts));
+
+    REQUIRE(results.size() == 1);
+    CHECK(results[0].snippet.find("whale") != std::string::npos);
+}
+
+TEST_CASE("without expanded terms rank_expanded matches rank") {
+    const std::unordered_map<std::string, std::string> texts = {
+        {"a.txt", "alpha beta"},
+        {"b.txt", "beta beta"},
+    };
+    const auto index = Index::build({{"a.txt", "alpha beta"}, {"b.txt", "beta beta"}}, 2);
+
+    const auto plain = rank(index, "beta alpha", 10, reader_for(texts));
+    const auto expanded = rank_expanded(index, "beta alpha", {}, 0.3, 10, reader_for(texts));
+
+    REQUIRE(plain.size() == expanded.size());
+    for (std::size_t i = 0; i < plain.size(); ++i) {
+        CHECK(plain[i].document_id == expanded[i].document_id);
+        CHECK(plain[i].score == doctest::Approx(expanded[i].score));
+        CHECK(plain[i].snippet == expanded[i].snippet);
+    }
+}

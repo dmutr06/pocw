@@ -77,6 +77,14 @@ std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
                 [this](std::string_view id) { return documents_.read(id); });
 }
 
+std::vector<SearchResult> SearchService::expanded_search(
+    std::string_view query, const std::vector<std::string>& expanded_terms,
+    std::size_t limit) const {
+    const auto index = published();
+    return rank_expanded(*index, query, expanded_terms, expanded_term_weight, limit,
+                         [this](std::string_view id) { return documents_.read(id); });
+}
+
 IndexStats SearchService::stats() const {
     std::lock_guard lock(lifecycle_mutex_);
     return stats_;

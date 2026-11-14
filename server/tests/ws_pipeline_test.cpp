@@ -104,8 +104,10 @@ TEST_CASE("pipeline streams expansion, search and done in order") {
     const auto& search = f.messages[1]["data"];
     CHECK(search["time_ms"].d() >= 0.0);
     REQUIRE(search["results"].size() == 2);
+    // b.txt is found only through the expanded terms, which weigh less.
     CHECK(std::string(search["results"][0]["doc_id"].s()) == "a.txt");
     CHECK(std::string(search["results"][1]["doc_id"].s()) == "b.txt");
+    CHECK(search["results"][1]["score"].d() < search["results"][0]["score"].d());
     CHECK(search["results"][0].has("score"));
     CHECK(search["results"][0].has("snippet"));
 }

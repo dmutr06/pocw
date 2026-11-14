@@ -32,15 +32,6 @@ std::string expansion_message(const std::string& original, const ExpansionResult
     return stage_message("query_expansion", std::move(data));
 }
 
-std::string expanded_query(const std::string& original, const std::vector<std::string>& added) {
-    std::string query = original;
-    for (const auto& term : added) {
-        query += ' ';
-        query += term;
-    }
-    return query;
-}
-
 }
 
 std::string stage_error(const std::string& code, const std::string& message) {
@@ -82,7 +73,7 @@ SearchPipeline::Outcome SearchPipeline::run(std::string_view message, const Send
 
         const auto started = std::chrono::steady_clock::now();
         const auto results =
-            service_.keyword_search(expanded_query(query, expansion.added_terms), result_limit);
+            service_.expanded_search(query, expansion.added_terms, result_limit);
         const double elapsed = std::chrono::duration<double, std::milli>(
                                    std::chrono::steady_clock::now() - started)
                                    .count();

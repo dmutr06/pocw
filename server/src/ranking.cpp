@@ -69,16 +69,25 @@ std::size_t find_term(std::string_view text, std::string_view term) {
     return std::string_view::npos;
 }
 
-std::string make_snippet(std::string_view text, const std::vector<std::string>& terms) {
-    const std::string normalized = normalize_whitespace(text);
-    if (normalized.empty()) return {};
-
-    const std::string lowered = lowercase_ascii(normalized);
+std::size_t first_match(std::string_view lowered, const std::vector<std::string>& terms) {
     std::size_t match = std::string::npos;
     for (const auto& term : terms) {
         const std::size_t position = find_term(lowered, term);
         if (position < match) match = position;
     }
+    return match;
+}
+
+// Anchors on the first original term; expanded terms are a fallback, so a
+// snippet shows why the document matched the user's own words when it can.
+std::string make_snippet(std::string_view text, const std::vector<std::string>& original,
+                         const std::vector<std::string>& expanded) {
+    const std::string normalized = normalize_whitespace(text);
+    if (normalized.empty()) return {};
+
+    const std::string lowered = lowercase_ascii(normalized);
+    std::size_t match = first_match(lowered, original);
+    if (match == std::string::npos) match = first_match(lowered, expanded);
 
     const std::size_t anchor = match == std::string::npos ? 0 : match;
     std::size_t start = anchor > snippet_lead ? anchor - snippet_lead : 0;
@@ -99,32 +108,29 @@ std::string make_snippet(std::string_view text, const std::vector<std::string>& 
     return snippet;
 }
 
-}
+struct WeightedTerm {
+    std::string term;
+    double weight;
+};
 
-std::vector<SearchResult> rank(const Index& index, std::string_view query, std::size_t limit,
-                               const DocumentReader& read_document) {
-    std::vector<std::string> terms;
-    std::unordered_set<std::string> seen;
-    for (const auto& term : tokenize(query)) {
-        if (seen.insert(term).second) {
-            terms.push_back(term);
-        }
-    }
-
+std::vector<SearchResult> rank_weighted(const Index& index, const std::vector<WeightedTerm>& terms,
+                                        const std::vector<std::string>& original,
+                                        const std::vector<std::string>& expanded,
+                                        std::size_t limit, const DocumentReader& read_document) {
     if (terms.empty() || limit == 0 || index.document_count() == 0) {
         return {};
     }
 
+    const double document_count = static_cast<double>(index.document_count());
     std::vector<double> scores(index.document_count(), 0.0);
-    for (const auto& term : terms) {
+    for (const auto& [term, weight] : terms) {
         const auto& postings = index.postings(term);
         if (postings.empty()) continue;
 
-        const double document_count = static_cast<double>(index.document_count());
         const double document_frequency = static_cast<double>(postings.size());
         const double idf = std::log((document_count + 1.0) / (document_frequency + 1.0)) + 1.0;
         for (const auto& posting : postings) {
-            scores[posting.document] += static_cast<double>(posting.frequency) * idf;
+            scores[posting.document] += weight * static_cast<double>(posting.frequency) * idf;
         }
     }
 
@@ -147,8 +153,44 @@ std::vector<SearchResult> rank(const Index& index, std::string_view query, std::
         results.push_back(SearchResult{
             document_id,
             scores[document],
-            make_snippet(read_document(document_id), terms),
+            make_snippet(read_document(document_id), original, expanded),
         });
     }
     return results;
+}
+
+std::vector<std::string> distinct_terms(std::string_view text,
+                                        std::unordered_set<std::string>& seen) {
+    std::vector<std::string> terms;
+    for (auto& term : tokenize(text)) {
+        if (seen.insert(term).second) terms.push_back(std::move(term));
+    }
+    return terms;
+}
+
+}
+
+std::vector<SearchResult> rank(const Index& index, std::string_view query, std::size_t limit,
+                               const DocumentReader& read_document) {
+    return rank_expanded(index, query, {}, 1.0, limit, read_document);
+}
+
+std::vector<SearchResult> rank_expanded(const Index& index, std::string_view query,
+                                        const std::vector<std::string>& expanded_terms,
+                                        double expanded_weight, std::size_t limit,
+                                        const DocumentReader& read_document) {
+    std::unordered_set<std::string> seen;
+    const auto original = distinct_terms(query, seen);
+
+    std::vector<std::string> expanded;
+    for (const auto& text : expanded_terms) {
+        for (auto& term : distinct_terms(text, seen)) expanded.push_back(std::move(term));
+    }
+
+    std::vector<WeightedTerm> weighted;
+    weighted.reserve(original.size() + expanded.size());
+    for (const auto& term : original) weighted.push_back({term, 1.0});
+    for (const auto& term : expanded) weighted.push_back({term, expanded_weight});
+
+    return rank_weighted(index, weighted, original, expanded, limit, read_document);
 }
