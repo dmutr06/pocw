@@ -21,11 +21,18 @@ ExpansionResult fallback(FallbackReason reason) {
     return result;
 }
 
+// Few-shot prompt, chosen by comparing variants on a fixed query set with
+// gemma3:1b: asking for synonyms first gave closer terms than "related words",
+// and the examples keep the answer to a bare comma-separated list. The query
+// fills the last slot, so the model only has to complete it.
 std::string make_prompt(const std::string& query) {
-    return "List up to 5 English words related to the search query below. "
-           "Answer with a comma-separated list of single words and nothing else.\n"
+    return "Give 5 synonyms or closely related single English words for the search query. "
+           "Prefer words with the same meaning, then related concepts. "
+           "Do not repeat the query words. Output only the words, comma-separated.\n\n"
+           "Query: fast car\nWords: quick, rapid, speedy, automobile, vehicle\n\n"
+           "Query: computer program\nWords: software, application, code, algorithm, programming\n\n"
            "Query: " +
-           query;
+           query + "\nWords:";
 }
 
 }

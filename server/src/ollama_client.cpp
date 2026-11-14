@@ -25,6 +25,9 @@ std::optional<std::string> OllamaClient::generate(const std::string& prompt) {
     request["model"] = config_.model;
     request["prompt"] = prompt;
     request["stream"] = false;
+    request["options"]["temperature"] = config_.temperature;
+    request["options"]["seed"] = config_.seed;
+    request["options"]["num_predict"] = config_.num_predict;
 
     httplib::Client client(config_.url);
     apply_timeout(client, config_.timeout);

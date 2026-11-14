@@ -82,7 +82,10 @@ TEST_CASE("expansion adds terms and keeps the query") {
     CHECK_FALSE(result.fallback);
     CHECK(result.reason == FallbackReason::none);
     CHECK(result.added_terms == std::vector<std::string>{"concurrency", "multithreading"});
-    CHECK(generator.last_prompt.find("parallel computing") != std::string::npos);
+    const std::string ending = "Query: parallel computing\nWords:";
+    REQUIRE(generator.last_prompt.size() > ending.size());
+    CHECK(generator.last_prompt.compare(generator.last_prompt.size() - ending.size(), ending.size(),
+                                        ending) == 0);
 }
 
 TEST_CASE("generation failure falls back to the original query") {

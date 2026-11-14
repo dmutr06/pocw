@@ -75,6 +75,21 @@ TEST_CASE("generate returns the model response and sends a non-streaming request
     CHECK(request["stream"].b() == false);
 }
 
+TEST_CASE("generate asks for deterministic, bounded output") {
+    FakeOllama fake;
+    OllamaClient client(config_for(fake));
+
+    REQUIRE(client.generate("expand this").has_value());
+
+    const auto request = crow::json::load(fake.last_body);
+    REQUIRE(request);
+    REQUIRE(request.has("options"));
+    CHECK(request["options"]["temperature"].d() == 0.0);
+    CHECK(request["options"]["seed"].t() == crow::json::type::Number);
+    CHECK(request["options"]["num_predict"].i() > 0);
+    CHECK(request["options"]["num_predict"].i() <= 64);
+}
+
 TEST_CASE("generate fails on error statuses and malformed bodies") {
     FakeOllama fake;
     OllamaClient client(config_for(fake));
