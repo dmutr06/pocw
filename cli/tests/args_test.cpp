@@ -34,3 +34,31 @@ TEST_CASE("unknown flag is rejected") {
 TEST_CASE("more than one positional argument is rejected") {
     CHECK_FALSE(parse_args({"one", "two"}).has_value());
 }
+
+TEST_CASE("queries are trimmed and limited by utf8 character count") {
+    auto o = parse_args({" \tparallel computing\r\n"});
+    REQUIRE(o.has_value());
+    CHECK(o->query == "parallel computing");
+    CHECK_FALSE(parse_args({" \t\n"}));
+    CHECK(parse_args({std::string(512, 'a')}));
+    CHECK_FALSE(parse_args({std::string(513, 'a')}));
+    std::string unicode;
+    for (int i = 0; i < 512; ++i) unicode += "é";
+    CHECK(parse_args({unicode}));
+    CHECK_FALSE(parse_args({unicode + "é"}));
+}
+
+TEST_CASE("server must be an http origin with an optional trailing slash") {
+    for (const auto& url : {"", "https://host", "host:8080", "http://", "http://host/path",
+                            "http://user@host", "http://host?x", "http://host#x",
+                            "http://host:0", "http://host:65536", "http://host:no", "http://ho st"}) {
+        CAPTURE(url);
+        CHECK_FALSE(parse_args({"--server", url, "query"}));
+    }
+    auto o = parse_args({"query", "--server", "http://localhost:8080/"});
+    REQUIRE(o);
+    CHECK(o->server == "http://localhost:8080");
+    CHECK(parse_args({"--server", "http://[::1]:8080", "query"}));
+    CHECK_FALSE(parse_args({"--server", "http://host", "--server", "http://other", "query"}));
+    CHECK_FALSE(parse_args({"-x"}));
+}
