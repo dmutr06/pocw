@@ -21,13 +21,18 @@ std::optional<Options> parse_args(const std::vector<std::string>& args) {
     Options opts;
     bool have_query = false;
     bool have_server = false;
+    bool options_enabled = true;
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string& a = args[i];
-        if (a == "--server") {
+        if (options_enabled && a == "--") {
+            options_enabled = false;
+        } else if (options_enabled && (a == "--help" || a == "-h")) {
+            opts.help = true;
+        } else if (options_enabled && a == "--server") {
             if (have_server || ++i == args.size()) return std::nullopt;
             have_server = true;
             opts.server = args[i];
-        } else if (a.rfind("-", 0) == 0) {
+        } else if (options_enabled && a.rfind("-", 0) == 0) {
             return std::nullopt;
         } else if (have_query) {
             return std::nullopt;
@@ -36,12 +41,14 @@ std::optional<Options> parse_args(const std::vector<std::string>& args) {
             have_query = true;
         }
     }
+    if (!valid_server(opts.server)) return std::nullopt;
+    if (opts.help) return opts;
     const auto first = opts.query.find_first_not_of(" \t\r\n\f\v");
     if (first == std::string::npos) return std::nullopt;
     opts.query = opts.query.substr(first, opts.query.find_last_not_of(" \t\r\n\f\v") - first + 1);
     const auto characters = std::count_if(opts.query.begin(), opts.query.end(), [](unsigned char c) {
         return (c & 0xc0) != 0x80;
     });
-    if (characters > 512 || !valid_server(opts.server)) return std::nullopt;
+    if (characters > 512) return std::nullopt;
     return opts;
 }

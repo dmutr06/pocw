@@ -15,13 +15,18 @@ TEST_OBJS := build/obj-tests/main.o build/obj-tests/args_test.o build/obj-tests/
 
 .PHONY: build test clean
 
-build: build/search
+build: search
 
-test: build/tests
+test: build/tests search
 	./build/tests
+	python3 tests/smoke_test.py
 
 clean:
+	rm -f search
 	rm -rf build
+
+search: build/search
+	ln -sf build/search $@
 
 build/search: $(MAIN_OBJ) $(APP_OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)

@@ -13,6 +13,9 @@
 namespace {
 // Bound both allocation and recursive JSON parsing for an untrusted server.
 constexpr std::size_t max_response_bytes = 1024 * 1024;
+constexpr const char* usage = "usage: search [--server http://HOST[:PORT]] [--] QUERY\n"
+                             "       search --help | -h\n"
+                             "Use -- before a query beginning with '-'.\n";
 
 crow::json::rvalue parse_response(const std::string& body) {
     if (body.size() > max_response_bytes) throw std::runtime_error("response too large");
@@ -90,8 +93,12 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
             std::chrono::milliseconds timeout) {
     const auto options = parse_args(args);
     if (!options) {
-        err << "usage: search [--server http://HOST[:PORT]] QUERY\n";
+        err << usage;
         return 2;
+    }
+    if (options->help) {
+        out << usage;
+        return 0;
     }
     try {
         httplib::Client client(options->server);
