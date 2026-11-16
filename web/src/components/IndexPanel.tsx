@@ -103,7 +103,7 @@ export function IndexPanel({ stats, onRefresh }: IndexPanelProps) {
         {busy
           ? "Building index…"
           : build.result
-            ? `Build complete: ${build.result.documents_indexed.toLocaleString("en-US")} documents in ${build.result.time_ms.toLocaleString("en-US")} ms using ${build.result.threads} workers.`
+            ? `Last successful build from this view: ${build.result.documents_indexed.toLocaleString("en-US")} documents in ${build.result.time_ms.toLocaleString("en-US")} ms using ${build.result.threads} workers.`
             : ""}
       </p>
       {busy && (

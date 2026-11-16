@@ -56,7 +56,9 @@ test("posts workers and reports completed build metrics, then refreshes status",
       signal: expect.any(AbortSignal),
     }),
   );
-  expect(screen.getByRole("status").textContent).toContain("Build complete");
+  expect(screen.getByRole("status").textContent).toContain(
+    "Last successful build from this view",
+  );
   expect(screen.getByRole("status").textContent).toContain(
     "42 documents in 1,234 ms using 7 workers",
   );
@@ -163,7 +165,9 @@ test.each(["network", "json", "schema", "error-schema"])(
     submit();
     await flush();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("Build complete");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Last successful build from this view",
+    );
   },
 );
 
@@ -211,6 +215,36 @@ test("keeps polled metrics current after a local build and later external builds
   expect(screen.getByText("100")).toBeDefined();
   expect(screen.getByRole("status").textContent).toContain("42 documents");
 });
+
+test.each(["ready", "failed"] as const)(
+  "identifies local success as historical after an external build becomes %s",
+  async (index_state) => {
+    const view = render(<IndexPanel stats={stats} onRefresh={vi.fn()} />);
+    submit();
+    await flush();
+    expect(screen.getByRole("status").textContent).toContain("42 documents");
+    view.rerender(
+      <IndexPanel
+        stats={{ ...stats, data: { ...stats.data, index_state: "building" } }}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("Building index…");
+    view.rerender(
+      <IndexPanel
+        stats={{ ...stats, data: { ...stats.data, index_state } }}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Last successful build from this view: 42 documents in 1,234 ms using 4 workers.",
+    );
+    expect(screen.getByRole("status").textContent).not.toContain(
+      "Build complete",
+    );
+  },
+);
 
 test("unmount aborts pending requests without stale refresh or timers", async () => {
   vi.useFakeTimers();

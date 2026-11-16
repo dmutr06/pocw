@@ -17,6 +17,9 @@ Both a pending local request and polled `building` statistics disable the form
 and show indeterminate progress. Search unavailability is explained before
 submission. The completion announcement reports that request's indexed document
 count, server-measured elapsed milliseconds, and submitted worker count. The
+announcement is explicitly labeled as the last successful build from this view,
+not the current index status or the outcome of a later external build. It remains
+historical when a polled external build ends, including when that build fails. The
 separate last-completed-build metrics continue following polled statistics,
 including builds started by another client; they never represent partial work.
 
