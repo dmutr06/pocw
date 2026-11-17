@@ -48,7 +48,7 @@ export function useSearch() {
       current = { ...current, ...update };
       setState(current);
     };
-    if (!query || query.length > 512) {
+    if (!query || Array.from(query).length > 512) {
       publish({
         status: "error",
         error: !query

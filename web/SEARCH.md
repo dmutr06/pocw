@@ -6,6 +6,9 @@ shell props or status polling changes. `useSearch` owns request lifetimes;
 
 - Expanded search is the default. Each submission opens a same-origin
   `/ws/search` connection (`wss` on HTTPS) and sends one trimmed query on open.
+- Both modes accept up to 512 Unicode code points after trimming, not 512
+  UTF-16 code units. The input deliberately has no native `maxLength` attribute,
+  which would incorrectly restrict supplementary characters.
 - Events must arrive as `query_expansion`, `keyword_search`, then `done`.
   Duplicate, missing, unknown, malformed, or out-of-order stages fail the search.
   The expansion's original query must match the submitted query. A server

@@ -405,3 +405,65 @@ test("rejects empty and overlong queries without opening a connection", () => {
   expect(screen.getByRole("alert").textContent).toContain("512");
   expect(Socket.instances).toHaveLength(0);
 });
+
+test.each(
+  (["expanded", "keyword"] as const).flatMap((mode) =>
+    [
+      {
+        name: "512 supplementary characters",
+        query: "😀".repeat(512),
+        accepted: true,
+      },
+      {
+        name: "513 supplementary characters",
+        query: "😀".repeat(513),
+        accepted: false,
+      },
+      {
+        name: "512 mixed characters",
+        query: `${"a😀é".repeat(170)}中😀`,
+        accepted: true,
+      },
+      {
+        name: "513 mixed characters",
+        query: "a😀é".repeat(171),
+        accepted: false,
+      },
+      { name: "512 ascii characters", query: "a".repeat(512), accepted: true },
+      { name: "513 ascii characters", query: "a".repeat(513), accepted: false },
+      { name: "empty trimmed query", query: "", accepted: false },
+    ].map((boundary) => ({ mode, ...boundary })),
+  ),
+)("$mode validates $name after trimming", async ({ mode, query, accepted }) => {
+  render(<SearchPanel />);
+  const input = screen.getByRole("textbox", { name: "Query" });
+  expect(input.hasAttribute("maxlength")).toBe(false);
+  if (mode === "keyword") keyword();
+  const socket = submit(` \t${query}\n `);
+  if (!accepted) {
+    expect(screen.getByRole("alert").textContent).toContain(
+      query ? "512" : "Enter a query",
+    );
+    expect(Socket.instances).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+  } else {
+    expect(screen.queryByRole("alert")).toBeNull();
+    if (mode === "expanded") {
+      expect(Socket.instances).toHaveLength(1);
+      act(() => socket.onopen?.());
+      expect(socket.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify({ query }),
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    } else {
+      expect(Socket.instances).toHaveLength(0);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/search",
+        expect.objectContaining({
+          body: JSON.stringify({ query, mode: "keyword" }),
+        }),
+      );
+    }
+  }
+  await flush();
+});
