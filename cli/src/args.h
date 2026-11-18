@@ -7,6 +7,7 @@
 struct Options {
     std::string server = "http://localhost:8080";
     std::string query;
+    bool help = false;
 };
 
 // args excludes argv[0]. Returns nullopt on invalid usage.
