@@ -1,0 +1,51 @@
+# Web dashboard
+
+Terminal-style React dashboard with light/dark themes and live system status.
+Search/results and index controls are intentionally placeholders.
+
+## Local development
+
+Use Node 24 or newer and pnpm 12.15.0 (pinned in `package.json`).
+All direct dependencies are pinned; install using the committed lockfile.
+
+```sh
+cd web
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Vite prints the local URL. Run the backend separately on port 8080.
+The dev server proxies `/api` and `/ws` to `http://localhost:8080`, including
+WebSocket upgrades. Production requests use the same origin; `pnpm build`
+produces `dist/` for the backend to serve.
+
+```sh
+pnpm test
+pnpm typecheck
+pnpm build
+pnpm lint
+pnpm format
+```
+
+## Component boundaries
+
+- `src/App.tsx` composes the header, `SearchPanel`, `IndexPanel`, and `StatusBar`.
+- `src/components/SearchPanel.tsx` owns the search/results column. Replace its
+  placeholders with search, results, and pipeline UI. Keep `id="search"` as the
+  keyboard skip-link target. No search requests are implemented yet.
+- `src/components/IndexPanel.tsx` owns the sidebar. Its `stats` prop is the
+  independently loaded statistics resource; `onRefresh()` requests fresh health
+  and statistics after a build. Build controls can be added entirely within this
+  module. Current metrics explicitly describe the last completed build.
+- `src/hooks/useSystemStatus.ts` polls both endpoints independently every 10s,
+  starting immediately. Each request times out after 8s. Refresh/unmount aborts
+  requests, and superseded responses cannot overwrite current state. Failures
+  clear old values, display unavailable state, and retry on the next poll.
+- `src/api/status.ts` defines and validates the health/statistics response types.
+- `src/hooks/useTheme.ts` restores an explicit local preference, or initially
+  uses the system theme. Storage restrictions do not prevent theme changes.
+- `src/index.css` defines shared semantic color tokens and base focus styles.
+  Tailwind utilities use these tokens. The index panel stacks below results on
+  narrow screens; the status bar wraps instead of requiring horizontal scrolling.
+
+Tests use mocked fetch and fake timers, with no live backend or model required.

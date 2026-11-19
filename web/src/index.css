@@ -1,1 +1,75 @@
 @import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #eeeee9;
+  --surface: #fafaf6;
+  --ink: #202621;
+  --muted: #566159;
+  --line: #8b958d;
+  --accent: #24643a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #141815;
+  --surface: #1b201c;
+  --ink: #e2e8df;
+  --muted: #a8b5a6;
+  --line: #5e6d60;
+  --accent: #a2cc92;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--line);
+    padding: 0.25rem 0.625rem;
+  }
+  button:hover {
+    border-color: var(--accent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  h2 {
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  .panel {
+    padding: 1rem;
+  }
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -10rem;
+    background: var(--surface);
+    padding: 0.5rem;
+    border: 1px solid var(--accent);
+    z-index: 10;
+  }
+  .skip-link:focus {
+    top: 0.5rem;
+  }
+}
