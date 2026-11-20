@@ -1,7 +1,8 @@
 # Web dashboard
 
 Terminal-style React dashboard with light/dark themes and live system status.
-Search/results and index controls are intentionally placeholders.
+Includes expanded and keyword search, staged results, and index build controls.
+See [search behavior](SEARCH.md) and [index controls](INDEX.md) for details.
 
 ## Local development
 
@@ -16,8 +17,9 @@ pnpm dev
 
 Vite prints the local URL. Run the backend separately on port 8080.
 The dev server proxies `/api` and `/ws` to `http://localhost:8080`, including
-WebSocket upgrades. Production requests use the same origin; `pnpm build`
-produces `dist/` for the backend to serve.
+WebSocket upgrades. Build the index from the sidebar before searching.
+Production requests use the same origin; `pnpm build` produces `dist/`.
+Serving these assets in production is not wired into the backend yet.
 
 ```sh
 pnpm test
@@ -30,13 +32,13 @@ pnpm format
 ## Component boundaries
 
 - `src/App.tsx` composes the header, `SearchPanel`, `IndexPanel`, and `StatusBar`.
-- `src/components/SearchPanel.tsx` owns the search/results column. Replace its
-  placeholders with search, results, and pipeline UI. Keep `id="search"` as the
-  keyboard skip-link target. No search requests are implemented yet.
+- `src/components/SearchPanel.tsx` owns the search/results column and pipeline UI.
+  It uses `src/hooks/useSearch.ts` for REST and WebSocket requests and retains
+  `id="search"` as the keyboard skip-link target.
 - `src/components/IndexPanel.tsx` owns the sidebar. Its `stats` prop is the
   independently loaded statistics resource; `onRefresh()` requests fresh health
-  and statistics after a build. Build controls can be added entirely within this
-  module. Current metrics explicitly describe the last completed build.
+  and statistics after a build. `src/hooks/useIndexBuild.ts` manages build requests.
+  Current metrics explicitly describe the last completed build.
 - `src/hooks/useSystemStatus.ts` polls both endpoints independently every 10s,
   starting immediately. Each request times out after 8s. Refresh/unmount aborts
   requests, and superseded responses cannot overwrite current state. Failures
