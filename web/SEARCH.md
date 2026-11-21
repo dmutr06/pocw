@@ -13,15 +13,22 @@ shell props or status polling changes. `useSearch` owns request lifetimes;
   Duplicate, missing, unknown, malformed, or out-of-order stages fail the search.
   The expansion's original query must match the submitted query. A server
   `error` event terminates any pending stage and displays its code and message.
-- Original and added terms, warnings, document IDs, scores, snippets, and query
-  text are rendered as plain text. A fallback is explicitly labeled, never
-  counted as completed model expansion. Empty added terms are shown as `none`.
+- The pipeline is a short terminal-style log: the submitted query (`› query`),
+  then one line per finished stage (`✓ added …`, or `!` with the fallback
+  warning), and a braille spinner line (`Expanding query…`, `Searching…`) for
+  the stage in progress. A failure replaces the spinner with `✗` and the error.
+  The spinner is decorative (`aria-hidden`) and holds still under
+  `prefers-reduced-motion`; new lines fade in briefly.
+- Added terms, warnings, document IDs, scores, snippets, and query text are
+  rendered as plain text. A fallback is shown with its warning, never as a
+  completed model expansion.
 - Results are published only after `done`, so interrupted searches cannot look
-  successful. All result fields and server search timing are displayed.
-  Expanded-search timing explicitly excludes expansion. An empty result set is
-  a completed search, distinct from a failure.
+  successful. The summary line shows the result count and server search time
+  (`20 results  486 ms search`; "search" marks that expansion is excluded).
+  Scores show two decimals. An empty result set (`No documents matched`) is a
+  completed search, distinct from a failure.
 - Keyword mode posts `{query, mode: "keyword"}` to `/api/search`, with no model
-  connection. Expansion is marked not requested.
+  connection, so no expansion line appears.
 - Both modes have a 20-second overall deadline, including connection setup and
   body parsing. Timeout, network error, invalid response, or connection closure
   before `done` (even code 1000) ends loading and allows another submission.

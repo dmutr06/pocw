@@ -7,7 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SEARCH_TIMEOUT_MS } from "../hooks/useSearch";
-import { SearchPanel } from "./SearchPanel";
+import { formatMs, SearchPanel } from "./SearchPanel";
+import { SPINNER_FRAMES, SPINNER_INTERVAL_MS } from "./Spinner";
 
 class Socket {
   static instances: Socket[] = [];
@@ -91,29 +92,29 @@ test("defaults to expanded search, preserves skip target and sends exactly one t
   expect(socket.send).toHaveBeenCalledExactlyOnceWith(
     JSON.stringify({ query: "parallel computing" }),
   );
-  expect(screen.getByText("Expansion: waiting")).toBeDefined();
-  expect(screen.getByText("Keyword search: waiting")).toBeDefined();
-  expect(screen.getByText("Done: waiting")).toBeDefined();
+  expect(screen.getByText("parallel computing")).toBeDefined();
+  expect(screen.getByText("Expanding query…")).toBeDefined();
+  expect(screen.getByTestId("spinner")).toBeDefined();
 });
 
-test("renders ordered pipeline, submitted query, original/added terms, every result field and timing as text", () => {
+test("renders ordered pipeline, submitted query, added terms, every result field and timing as text", () => {
   const view = render(<SearchPanel />);
   const socket = submit();
   socket.event(expansion);
-  expect(screen.getByText("Expansion: completed")).toBeDefined();
+  expect(screen.getByText("added")).toBeDefined();
   expect(screen.getByText("<b>concurrency</b>")).toBeDefined();
+  expect(screen.getByText("Searching…")).toBeDefined();
   socket.event({ stage: "keyword_search", data: resultData });
-  expect(screen.getByText("Keyword search: completed")).toBeDefined();
-  expect(screen.getByText("Done: waiting")).toBeDefined();
+  expect(screen.getByText("Searching…")).toBeDefined();
+  expect(screen.queryByText("1001.txt")).toBeNull();
   socket.event({ stage: "done" });
-  expect(screen.getByText("Done: completed")).toBeDefined();
-  expect(screen.getByText("Submitted query: parallel computing")).toBeDefined();
-  expect(screen.getByText("Original terms: parallel computing")).toBeDefined();
+  expect(screen.queryByText("Searching…")).toBeNull();
+  expect(screen.queryByTestId("spinner")).toBeNull();
+  expect(screen.getByText("parallel computing")).toBeDefined();
+  expect(screen.getByText("1 result")).toBeDefined();
   expect(screen.getByText("1001.txt")).toBeDefined();
-  expect(screen.getByText("Score: 2.41")).toBeDefined();
-  expect(
-    screen.getByText("Search time: 12 ms (excludes expansion)"),
-  ).toBeDefined();
+  expect(screen.getByText("2.41")).toBeDefined();
+  expect(screen.getByText("12 ms search")).toBeDefined();
   expect(screen.getByText(resultData.results[0].snippet)).toBeDefined();
   expect(view.container.querySelector("img, b")).toBeNull();
   expect(socket.close).toHaveBeenCalledOnce();
@@ -133,12 +134,11 @@ test("fallback warns and continues without claiming successful expansion", () =>
       warning: "Model unavailable <b>retry</b>",
     },
   });
-  expect(screen.getByText("Expansion: fallback")).toBeDefined();
-  expect(screen.queryByText("Expansion: completed")).toBeNull();
+  expect(screen.queryByText("added")).toBeNull();
   expect(screen.getByText("Model unavailable <b>retry</b>")).toBeDefined();
   socket.event({ stage: "keyword_search", data: { results: [], time_ms: 0 } });
   socket.event({ stage: "done" });
-  expect(screen.getByText("No documents matched.")).toBeDefined();
+  expect(screen.getByText("No documents matched")).toBeDefined();
 });
 
 test.each([1000, 1006])(
@@ -152,9 +152,9 @@ test.each([1000, 1006])(
     expect(screen.getByRole("alert").textContent).toContain(
       "closed before done",
     );
-    expect(screen.getByText("Done: error")).toBeDefined();
-    expect(screen.getByText("Keyword search: completed")).toBeDefined();
-    expect(screen.queryByText("No documents matched.")).toBeNull();
+    expect(screen.queryByText("Searching…")).toBeNull();
+    expect(screen.queryByText("1001.txt")).toBeNull();
+    expect(screen.queryByText("No documents matched")).toBeNull();
     submit();
     expect(screen.queryByRole("alert")).toBeNull();
   },
@@ -199,7 +199,7 @@ test("handles invalid JSON and explicit server error without replacing it on clo
   expect(screen.getByRole("alert").textContent).toContain(
     "index_unavailable: Build the index before searching",
   );
-  expect(screen.getByText("Expansion: error")).toBeDefined();
+  expect(screen.queryByText("Expanding query…")).toBeNull();
 });
 
 test("server error after expansion marks the pending stage as failed", () => {
@@ -210,8 +210,8 @@ test("server error after expansion marks the pending stage as failed", () => {
     stage: "error",
     data: { code: "internal_error", message: "Search failed" },
   });
-  expect(screen.getByText("Expansion: completed")).toBeDefined();
-  expect(screen.getByText("Keyword search: error")).toBeDefined();
+  expect(screen.getByText("added")).toBeDefined();
+  expect(screen.queryByText("Searching…")).toBeNull();
   expect(screen.getByRole("alert").textContent).toContain(
     "internal_error: Search failed",
   );
@@ -228,7 +228,7 @@ test("fallback without an optional server warning still explains original-keywor
       fallback: true,
     },
   });
-  expect(screen.getByText("Expansion: fallback")).toBeDefined();
+  expect(screen.queryByText("added")).toBeNull();
   expect(
     screen.getByText("Expansion unavailable; searching original keywords"),
   ).toBeDefined();
@@ -247,7 +247,7 @@ test("switching modes on a new submission cancels the previous transport", async
   expect(signal?.aborted).toBe(true);
   expect(next).not.toBe(socket);
   await flush();
-  expect(screen.getByText("Expansion: waiting")).toBeDefined();
+  expect(screen.getByText("Expanding query…")).toBeDefined();
 });
 
 test("times out waiting connections and ignores all late events", () => {
@@ -259,7 +259,7 @@ test("times out waiting connections and ignores all late events", () => {
   act(() => socket.onopen?.());
   socket.event(expansion);
   expect(socket.send).not.toHaveBeenCalled();
-  expect(screen.queryByText("Expansion: completed")).toBeNull();
+  expect(screen.queryByText("added")).toBeNull();
 });
 
 test("handles socket errors, constructor failure and send failure", () => {
@@ -300,7 +300,7 @@ test("new search resets state, closes old socket and ignores superseded/unmounte
   expect(old.send).not.toHaveBeenCalled();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText("<b>concurrency</b>")).toBeNull();
-  expect(screen.getByText("Submitted query: new query")).toBeDefined();
+  expect(screen.getByText("new query")).toBeDefined();
   view.unmount();
   expect(next.close).toHaveBeenCalledOnce();
   next.event(expansion);
@@ -320,14 +320,15 @@ test("keyword alternative uses REST, displays results and distinguishes empty fr
     }),
   );
   await flush();
-  expect(screen.getByText("Expansion: not requested")).toBeDefined();
-  expect(screen.getByText("Search time: 12 ms")).toBeDefined();
+  expect(screen.queryByText("Expanding query…")).toBeNull();
+  expect(screen.queryByText("added")).toBeNull();
+  expect(screen.getByText("12 ms")).toBeDefined();
   expect(screen.getByText("1001.txt")).toBeDefined();
   vi.mocked(fetch).mockResolvedValueOnce(response({ results: [], time_ms: 1 }));
   submit();
   expect(screen.queryByText("1001.txt")).toBeNull();
   await flush();
-  expect(screen.getByText("No documents matched.")).toBeDefined();
+  expect(screen.getByText("No documents matched")).toBeDefined();
   vi.mocked(fetch).mockResolvedValueOnce(
     response(
       { error: { code: "index_unavailable", message: "Build first" } },
@@ -339,7 +340,7 @@ test("keyword alternative uses REST, displays results and distinguishes empty fr
   expect(screen.getByRole("alert").textContent).toContain(
     "index_unavailable: Build first",
   );
-  expect(screen.queryByText("No documents matched.")).toBeNull();
+  expect(screen.queryByText("No documents matched")).toBeNull();
 });
 
 test.each(["network", "invalid", "http", "json"])(
@@ -365,7 +366,7 @@ test.each(["network", "invalid", "http", "json"])(
     submit();
     await flush();
     expect(screen.getByRole("alert")).toBeDefined();
-    expect(screen.getByText("Keyword search: error")).toBeDefined();
+    expect(screen.queryByText("Searching…")).toBeNull();
   },
 );
 
@@ -466,4 +467,38 @@ test.each(
     }
   }
   await flush();
+});
+
+test("the loading spinner animates and stops when the search ends", () => {
+  vi.useFakeTimers();
+  render(<SearchPanel />);
+  const socket = submit();
+  const spinner = screen.getByTestId("spinner");
+  expect(spinner.getAttribute("aria-hidden")).toBe("true");
+  expect(spinner.textContent).toBe(SPINNER_FRAMES[0]);
+  act(() => vi.advanceTimersByTime(SPINNER_INTERVAL_MS));
+  expect(screen.getByTestId("spinner").textContent).toBe(SPINNER_FRAMES[1]);
+  socket.event(expansion);
+  socket.event({ stage: "keyword_search", data: resultData });
+  socket.event({ stage: "done" });
+  expect(screen.queryByTestId("spinner")).toBeNull();
+});
+
+test("the spinner holds still when reduced motion is preferred", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true }) as unknown as MediaQueryList),
+  );
+  render(<SearchPanel />);
+  submit();
+  expect(screen.getByTestId("spinner").textContent).toBe("…");
+  act(() => vi.advanceTimersByTime(SPINNER_INTERVAL_MS * 3));
+  expect(screen.getByTestId("spinner").textContent).toBe("…");
+});
+
+test("formats timings compactly", () => {
+  expect(formatMs(0.1415)).toBe("0.1 ms");
+  expect(formatMs(12)).toBe("12 ms");
+  expect(formatMs(484.254833)).toBe("484 ms");
 });

@@ -1,22 +1,53 @@
 import { useState } from "react";
+import type { Expansion } from "../api/search";
 import { type SearchMode, useSearch } from "../hooks/useSearch";
+import { Spinner } from "./Spinner";
+
+const FALLBACK_WARNING = "Expansion unavailable; searching original keywords";
+
+export function formatMs(ms: number) {
+  return `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`;
+}
+
+function resultCount(count: number) {
+  if (count === 0) return "No documents matched";
+  return count === 1 ? "1 result" : `${count} results`;
+}
+
+function ExpansionLine({ expansion }: { expansion: Expansion }) {
+  // A fallback is never shown as a successful expansion.
+  if (expansion.fallback || expansion.expanded_terms.length === 0) {
+    return (
+      <li className="pipeline-line">
+        <span aria-hidden="true">!</span>
+        <span>
+          {expansion.fallback
+            ? expansion.warning || FALLBACK_WARNING
+            : "No terms added; searching original keywords"}
+        </span>
+      </li>
+    );
+  }
+  return (
+    <li className="pipeline-line">
+      <span aria-hidden="true" className="text-accent">
+        ✓
+      </span>
+      <span className="text-muted">added</span>
+      <span>{expansion.expanded_terms.join(", ")}</span>
+    </li>
+  );
+}
 
 export function SearchPanel() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("expanded");
   const { state, search } = useSearch();
   const started = state.status !== "idle";
-  const stageStatus = (stage: "expansion" | "keyword" | "done") => {
-    if (stage === "expansion") {
-      if (state.mode === "keyword") return "not requested";
-      if (state.expansion)
-        return state.expansion.fallback ? "fallback" : "completed";
-    }
-    if (stage === "keyword" && state.stage === "done") return "completed";
-    if (stage === "done" && state.status === "completed") return "completed";
-    if (state.status === "error" && state.stage === stage) return "error";
-    return "waiting";
-  };
+  const loading = state.status === "loading";
+  const failed = state.status === "error";
+  const pending =
+    state.mode === "expanded" && !state.expansion ? "expansion" : "search";
   return (
     <div className="min-w-0">
       <section
@@ -82,75 +113,73 @@ export function SearchPanel() {
         )}
         {started && (
           <>
-            <p className="mt-3">Submitted query: {state.query}</p>
-            <div
-              role="status"
+            <ul
               aria-label="Search pipeline"
-              className="my-3 border-y border-line py-2"
+              aria-live="polite"
+              className="my-3 space-y-1 border-b border-line pb-3"
             >
-              <ul className="flex flex-wrap gap-x-4">
-                <li>Expansion: {stageStatus("expansion")}</li>
-                <li>Keyword search: {stageStatus("keyword")}</li>
-                <li>Done: {stageStatus("done")}</li>
-              </ul>
-              {state.status === "loading" && (
-                <p className="text-muted">Searching…</p>
+              <li className="pipeline-line">
+                <span aria-hidden="true" className="text-accent">
+                  ›
+                </span>
+                <span>{state.query}</span>
+              </li>
+              {state.mode === "expanded" && state.expansion && (
+                <ExpansionLine expansion={state.expansion} />
               )}
-            </div>
-            {state.expansion && (
-              <div className="mb-3 space-y-1">
-                <p>Original terms: {state.expansion.original}</p>
-                <p>
-                  Added terms:{" "}
-                  {state.expansion.expanded_terms.length === 0 ? (
-                    "none"
-                  ) : (
-                    <span>{state.expansion.expanded_terms.join(", ")}</span>
-                  )}
-                </p>
-                {state.expansion.fallback && (
-                  <p>Expansion fallback: original keywords only.</p>
-                )}
-                {(state.expansion.warning || state.expansion.fallback) && (
-                  <p>
-                    {state.expansion.warning ||
-                      "Expansion unavailable; searching original keywords"}
-                  </p>
-                )}
-              </div>
-            )}
-            {state.error && <p role="alert">{state.error}</p>}
-            {state.status === "completed" && state.results && (
-              <>
-                <p className="mb-3 text-muted">
-                  Search time: {state.results.time_ms} ms
-                  {state.mode === "expanded" ? " (excludes expansion)" : ""}
-                </p>
-                {state.results.results.length === 0 ? (
-                  <p>No documents matched.</p>
-                ) : (
-                  <ol className="space-y-3">
-                    {state.results.results.map((result, index) => (
-                      <li
-                        key={result.doc_id}
-                        className="border-t border-line pt-2"
-                      >
-                        <div className="flex flex-wrap justify-between gap-x-4">
-                          <span>
-                            {String(index + 1).padStart(2, "0")}{" "}
-                            <span>{result.doc_id}</span>
-                          </span>
-                          <span>Score: {result.score}</span>
-                        </div>
-                        <p className="mt-1 whitespace-pre-wrap text-muted">
-                          {result.snippet}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </>
-            )}
+              {loading && (
+                <li className="pipeline-line text-muted">
+                  <Spinner />
+                  <span>
+                    {pending === "expansion"
+                      ? "Expanding query…"
+                      : "Searching…"}
+                  </span>
+                </li>
+              )}
+              {failed && state.error && (
+                <li role="alert" className="pipeline-line">
+                  <span aria-hidden="true">✗</span>
+                  <span>{state.error}</span>
+                </li>
+              )}
+              {state.status === "completed" && state.results && (
+                <li className="pipeline-line">
+                  <span aria-hidden="true" className="text-accent">
+                    ✓
+                  </span>
+                  <span>{resultCount(state.results.results.length)}</span>
+                  <span className="text-muted">
+                    {formatMs(state.results.time_ms)}
+                    {state.mode === "expanded" ? " search" : ""}
+                  </span>
+                </li>
+              )}
+            </ul>
+            {state.status === "completed" &&
+              state.results &&
+              state.results.results.length > 0 && (
+                <ol className="space-y-3">
+                  {state.results.results.map((result, index) => (
+                    <li key={result.doc_id} className="pipeline-line-in">
+                      <div className="flex flex-wrap justify-between gap-x-4">
+                        <span>
+                          <span className="text-muted">
+                            {String(index + 1).padStart(2, "0")}
+                          </span>{" "}
+                          <span>{result.doc_id}</span>
+                        </span>
+                        <span title="score" className="tabular-nums">
+                          {result.score.toFixed(2)}
+                        </span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-muted">
+                        {result.snippet}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
           </>
         )}
       </section>
