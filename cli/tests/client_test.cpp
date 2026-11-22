@@ -61,7 +61,7 @@ TEST_CASE("keyword request is json and ranked results retain server order") {
     CHECK(body.find(R"("mode":"keyword")") != std::string::npos);
     CHECK(body.find(R"(parallel \"computing\")") != std::string::npos);
     CHECK(call.err.str().empty());
-    CHECK(call.out.str() == "1. b.txt (score: 2.5)\n   first match\n2. a.txt (score: 1)\n   second match\nTime: 12.5 ms\n");
+    CHECK(call.out.str() == "1. b.txt (score: 2.50)\n   first match\n2. a.txt (score: 1.00)\n   second match\n2 results in 13 ms\n");
 }
 
 TEST_CASE("empty results are successful and include timing") {
@@ -71,7 +71,7 @@ TEST_CASE("empty results are successful and include timing") {
     Invocation call;
     CHECK(call.run(server.url) == 0);
     CHECK(call.err.str().empty());
-    CHECK(call.out.str() == "No results.\nTime: 0 ms\n");
+    CHECK(call.out.str() == "No documents matched in 0.0 ms\n");
 }
 
 TEST_CASE("http failures report status and structured error without stdout") {
@@ -204,5 +204,5 @@ TEST_CASE("server strings cannot inject terminal commands or output lines") {
     });
     Invocation call;
     CHECK(call.run(server.url) == 0);
-    CHECK(call.out.str() == "1. a\\x1b[2J (score: 1)\n   line\\x0aforged\\x09value\nTime: 0 ms\n");
+    CHECK(call.out.str() == "1. a\\x1b[2J (score: 1.00)\n   line\\x0aforged\\x09value\n1 result in 0.0 ms\n");
 }

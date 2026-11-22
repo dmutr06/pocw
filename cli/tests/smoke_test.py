@@ -50,7 +50,7 @@ class SmokeTest(unittest.TestCase):
             for query in ("-parallel computing", "--help"):
                 result = self.invoke("--server", f"http://127.0.0.1:{server.server_port}", "--", query)
                 self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "No results.\nTime: 3 ms\n")
+                self.assertEqual(result.stdout, "No documents matched in 3.0 ms\n")
                 self.assertEqual(result.stderr, "")
                 self.assertEqual(server.requests[-1], ("/api/search", {"query": query, "mode": "keyword"}))
         finally:

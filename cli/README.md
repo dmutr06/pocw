@@ -35,10 +35,11 @@ Results retain the server's ranking order and include every result field:
 ```text
 1. 1001.txt (score: 2.41)
    ...parallel computing uses...
-Time: 12 ms
+1 result in 12 ms
 ```
 
-No matches prints `No results.` and timing. Results and server-reported search
+Scores show two decimals; times show one decimal below 10 ms and whole
+milliseconds above. No matches prints `No documents matched in … ms`. Results and server-reported search
 timing go to stdout; errors go only to stderr. Exit codes are **0** for success
 (including no matches), **1** for request or response failure, and **2** for invalid
 arguments. HTTP errors include the status and, when valid, the server error code

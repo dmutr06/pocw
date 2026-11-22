@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -57,6 +58,15 @@ double number(const crow::json::rvalue& value) {
     return value.d();
 }
 
+std::string format_ms(double ms) {
+    std::ostringstream output;
+    output.imbue(std::locale::classic());
+    if (ms < 10) output << std::fixed << std::setprecision(1) << ms;
+    else output << std::llround(ms);  // rounds halves up, like Math.round
+    output << " ms";
+    return output.str();
+}
+
 std::string format_results(const crow::json::rvalue& json) {
     const auto time = number(json["time_ms"]);
     if (time < 0) throw std::runtime_error("negative timing");
@@ -68,12 +78,14 @@ std::string format_results(const crow::json::rvalue& json) {
     std::size_t rank = 0;
     for (const auto& result : results) {
         if (result.t() != crow::json::type::Object) throw std::runtime_error("invalid result");
-        output << ++rank << ". " << text(result["doc_id"])
-               << " (score: " << number(result["score"]) << ")\n   "
+        output << ++rank << ". " << text(result["doc_id"]) << " (score: " << std::fixed
+               << std::setprecision(2) << number(result["score"]) << ")\n   "
                << text(result["snippet"]) << '\n';
     }
-    if (results.size() == 0) output << "No results.\n";
-    output << "Time: " << time << " ms\n";
+    const auto count = results.size();
+    if (count == 0) output << "No documents matched";
+    else output << count << (count == 1 ? " result" : " results");
+    output << " in " << format_ms(time) << '\n';
     return output.str();
 }
 
