@@ -6,10 +6,12 @@ export interface Resource<T> {
   error: boolean;
 }
 
-export const POLL_INTERVAL_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 
-function usePollingResource<T>(
+// Loads once, then again on refresh() (after a build) and when the tab comes
+// back into view. No polling. A failed request keeps the last known data, so
+// the view does not jump; the error flag drives a warning instead.
+function useResource<T>(
   url: string,
   parse: (value: unknown) => T,
   revision: number,
@@ -21,14 +23,16 @@ function usePollingResource<T>(
   useEffect(() => {
     let active = true;
     let cancelRequest = () => {};
-    function poll() {
+    function load() {
       cancelRequest();
       const controller = new AbortController();
       let current = true;
+      const fail = () =>
+        setResource((previous) => ({ data: previous.data, error: true }));
       const timeout = window.setTimeout(() => {
         current = false;
         controller.abort();
-        if (active) setResource({ data: null, error: true });
+        if (active) fail();
       }, REQUEST_TIMEOUT_MS);
       cancelRequest = () => {
         current = false;
@@ -45,19 +49,23 @@ function usePollingResource<T>(
           const data = parse(await response.json());
           if (active && current) setResource({ data, error: false });
         } catch {
-          if (active && current) setResource({ data: null, error: true });
+          if (active && current) fail();
         } finally {
           window.clearTimeout(timeout);
         }
       })();
     }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    // Revision reloads both resources after an explicit refresh.
     void revision;
-    poll();
-    const interval = window.setInterval(poll, POLL_INTERVAL_MS);
+    load();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       cancelRequest();
-      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [url, parse, revision]);
   return resource;
@@ -66,7 +74,7 @@ function usePollingResource<T>(
 export function useSystemStatus() {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
-  const health = usePollingResource("/api/health", parseHealth, revision);
-  const stats = usePollingResource("/api/stats", parseStats, revision);
+  const health = useResource("/api/health", parseHealth, revision);
+  const stats = useResource("/api/stats", parseStats, revision);
   return { health, stats, refresh };
 }

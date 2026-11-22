@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { IndexPanel } from "./components/IndexPanel";
 import { SearchPanel } from "./components/SearchPanel";
 import { StatusBar } from "./components/StatusBar";
@@ -7,6 +8,7 @@ import { useTheme } from "./hooks/useTheme";
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { health, stats, refresh } = useSystemStatus();
+  const [building, setBuilding] = useState(false);
   return (
     <main className="min-h-screen p-3 md:p-8">
       <a href="#search" className="skip-link">
@@ -25,9 +27,13 @@ export default function App() {
         </header>
         <div className="grid md:grid-cols-[minmax(0,1fr)_19rem]">
           <SearchPanel />
-          <IndexPanel stats={stats} onRefresh={refresh} />
+          <IndexPanel
+            stats={stats}
+            onRefresh={refresh}
+            onBuildingChange={setBuilding}
+          />
         </div>
-        <StatusBar health={health} stats={stats} />
+        <StatusBar health={health} stats={stats} building={building} />
       </div>
     </main>
   );

@@ -56,11 +56,8 @@ test("posts workers and reports completed build metrics, then refreshes status",
       signal: expect.any(AbortSignal),
     }),
   );
-  expect(screen.getByRole("status").textContent).toContain(
-    "Last successful build from this view",
-  );
-  expect(screen.getByRole("status").textContent).toContain(
-    "42 documents in 1,234 ms using 7 workers",
+  expect(screen.getByRole("status").textContent).toBe(
+    "Built 42 documents in 1.2 s with 7 workers.",
   );
   expect(refresh).toHaveBeenCalledTimes(1);
 });
@@ -80,7 +77,7 @@ test.each(["", "0", "-1", "1.5", "9007199254740992"])(
   },
 );
 
-test("prevents overlapping requests, stays indeterminate beyond polling timeout", async () => {
+test("prevents overlapping requests and shows the spinner while building", async () => {
   vi.useFakeTimers();
   vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
   render(<IndexPanel stats={stats} onRefresh={vi.fn()} />);
@@ -91,14 +88,12 @@ test("prevents overlapping requests, stays indeterminate beyond polling timeout"
   });
   expect(fetch).toHaveBeenCalledTimes(1);
   expect((workers() as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByRole("progressbar").hasAttribute("value")).toBe(false);
-  expect(screen.getByRole("status").textContent).toContain("Building");
-  expect(
-    screen.getByText(/Searching is unavailable during rebuilding/),
-  ).toBeDefined();
+  expect(screen.getByTestId("spinner")).toBeDefined();
+  expect(screen.getByRole("status").textContent).toContain("Building index…");
+  expect(screen.getByRole("button", { name: "Build index" })).toBeDefined();
 });
 
-test("honors externally polled builds without treating old metrics as progress", () => {
+test("honors external builds without treating old metrics as progress", () => {
   const view = render(
     <IndexPanel
       stats={{ ...stats, data: { ...stats.data, index_state: "building" } }}
@@ -107,8 +102,8 @@ test("honors externally polled builds without treating old metrics as progress",
   );
   submit();
   expect(fetch).not.toHaveBeenCalled();
-  expect(screen.getByRole("progressbar")).toBeDefined();
-  expect(screen.getByText("Last completed build")).toBeDefined();
+  expect(screen.getByTestId("spinner")).toBeDefined();
+  expect(screen.getByText("20")).toBeDefined();
   view.rerender(<IndexPanel stats={stats} onRefresh={vi.fn()} />);
   expect(
     (screen.getByRole("button", { name: "Build index" }) as HTMLButtonElement)
@@ -166,7 +161,7 @@ test.each(["network", "json", "schema", "error-schema"])(
     await flush();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toContain(
-      "Last successful build from this view",
+      "Built 42 documents",
     );
   },
 );
@@ -202,7 +197,7 @@ test("times out long builds, aborts, refreshes, and ignores late results", async
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
-test("keeps polled metrics current after a local build and later external builds", async () => {
+test("keeps metrics current after a local build and later external builds", async () => {
   const view = render(<IndexPanel stats={stats} onRefresh={vi.fn()} />);
   submit();
   await flush();
@@ -229,19 +224,16 @@ test.each(["ready", "failed"] as const)(
         onRefresh={vi.fn()}
       />,
     );
-    expect(screen.getByRole("status").textContent).toBe("Building index…");
+    expect(screen.getByRole("status").textContent).toContain("Building index…");
     view.rerender(
       <IndexPanel
         stats={{ ...stats, data: { ...stats.data, index_state } }}
         onRefresh={vi.fn()}
       />,
     );
-    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByTestId("spinner")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(
-      "Last successful build from this view: 42 documents in 1,234 ms using 4 workers.",
-    );
-    expect(screen.getByRole("status").textContent).not.toContain(
-      "Build complete",
+      "Built 42 documents in 1.2 s with 4 workers.",
     );
   },
 );
@@ -308,3 +300,37 @@ test.each([200, 500])(
     }
   },
 );
+
+test("shows placeholders until statistics arrive, keeping rows in place", () => {
+  render(
+    <IndexPanel stats={{ data: null, error: false }} onRefresh={vi.fn()} />,
+  );
+  expect(screen.getAllByText("—")).toHaveLength(3);
+});
+
+test("formats build time compactly", () => {
+  render(
+    <IndexPanel
+      stats={{
+        ...stats,
+        data: { ...stats.data, index_build_time_ms: 8309.24 },
+      }}
+      onRefresh={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("8.3 s")).toBeDefined();
+});
+
+test("reports when a local build starts and ends", async () => {
+  const changes: boolean[] = [];
+  render(
+    <IndexPanel
+      stats={stats}
+      onRefresh={vi.fn()}
+      onBuildingChange={(building) => changes.push(building)}
+    />,
+  );
+  submit();
+  await flush();
+  expect(changes).toEqual([false, true, false]);
+});

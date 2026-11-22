@@ -21,6 +21,17 @@ const response = (data: unknown) =>
 const flush = async () => {
   await act(async () => {});
 };
+const status = () =>
+  screen.getByRole("status", { name: "System status" }).textContent ?? "";
+const showTab = async () => {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => "visible",
+  });
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,15 +49,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("renders accessible shell, independent panel slots and status", async () => {
+test("renders accessible shell, panels, and a quiet ready status", async () => {
   render(<App />);
   await flush();
   for (const name of ["parallel-search", "Search", "Results", "Index"]) {
     expect(screen.getByRole("heading", { name })).toBeDefined();
   }
-  expect(screen.getByText("backend: online")).toBeDefined();
-  expect(screen.getByText("ollama: ready")).toBeDefined();
-  expect(screen.getByText("index: ready")).toBeDefined();
+  expect(status()).toBe("ready");
   expect(screen.getByText("2,808")).toBeDefined();
   expect(
     screen.getByRole("link", { name: "Skip to search" }).getAttribute("href"),
@@ -86,40 +95,36 @@ test("remains usable when local storage is blocked", async () => {
   await flush();
 });
 
-test("shows checking state before either endpoint responds", () => {
+test("says nothing and shows placeholders before either endpoint responds", () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise(() => {})),
   );
   render(<App />);
-  expect(screen.getByText("backend: checking")).toBeDefined();
-  expect(screen.getByText("ollama: checking")).toBeDefined();
-  expect(screen.getByText("index: checking")).toBeDefined();
+  expect(status()).toBe("");
+  expect(screen.getAllByText("—")).toHaveLength(3);
 });
 
-test("health failure does not hide statistics and recovers on the next poll", async () => {
-  vi.useFakeTimers();
+test("warns when the server is unreachable and recovers when the tab is shown again", async () => {
   vi.mocked(fetch).mockImplementation(async (url) => {
     if (url === "/api/health") throw new Error("offline");
     return response(stats);
   });
   render(<App />);
   await flush();
-  expect(screen.getByText("backend: unavailable")).toBeDefined();
-  expect(screen.getByText("ollama: unknown")).toBeDefined();
-  expect(screen.getByText("index: ready")).toBeDefined();
+  expect(status()).toBe("Server unreachable.");
+  expect(screen.getByText("2,808")).toBeDefined();
   vi.mocked(fetch).mockImplementation(async (url) =>
     response(url === "/api/health" ? { status: "ok", ollama: false } : stats),
   );
-  await act(async () => {
-    vi.advanceTimersByTime(10_000);
-  });
-  expect(screen.getByText("backend: online")).toBeDefined();
-  expect(screen.getByText("ollama: unavailable")).toBeDefined();
+  await showTab();
+  expect(status()).toBe(
+    "Ollama unavailable. Expanded search uses your original keywords.",
+  );
 });
 
 test.each(["http", "invalid", "network"])(
-  "displays stats %s failure independently",
+  "warns on a stats %s failure",
   async (failure) => {
     vi.mocked(fetch).mockImplementation(async (url) => {
       if (url === "/api/health")
@@ -131,15 +136,25 @@ test.each(["http", "invalid", "network"])(
     });
     render(<App />);
     await flush();
-    expect(screen.getByText("backend: online")).toBeDefined();
-    expect(screen.getByText("index: unavailable")).toBeDefined();
-    expect(
-      screen.getByText("Statistics unavailable. Retrying automatically."),
-    ).toBeDefined();
+    expect(status()).toBe("Server unreachable.");
+    expect(screen.getAllByText("—")).toHaveLength(3);
   },
 );
 
-test("expires hung requests and ignores a late response after a newer poll", async () => {
+test("does not poll: requests are made once until something asks again", async () => {
+  vi.useFakeTimers();
+  render(<App />);
+  await flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    vi.advanceTimersByTime(120_000);
+  });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await showTab();
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+test("expires hung requests and ignores a late response after a newer one", async () => {
   vi.useFakeTimers();
   let resolveOld: (value: Response) => void = () => {};
   vi.mocked(fetch).mockImplementationOnce(
@@ -153,19 +168,16 @@ test("expires hung requests and ignores a late response after a newer poll", asy
   await act(async () => {
     vi.advanceTimersByTime(8_000);
   });
-  expect(screen.getByText("backend: unavailable")).toBeDefined();
-  await act(async () => {
-    vi.advanceTimersByTime(2_000);
-  });
-  expect(screen.getByText("ollama: ready")).toBeDefined();
+  expect(status()).toBe("Server unreachable.");
+  await showTab();
+  expect(status()).toBe("ready");
   await act(async () => {
     resolveOld(response({ status: "ok", ollama: false }));
   });
-  expect(screen.getByText("ollama: ready")).toBeDefined();
+  expect(status()).toBe("ready");
 });
 
-test("aborts requests and stops polling on unmount", async () => {
-  vi.useFakeTimers();
+test("aborts requests on unmount", () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise(() => {})),
@@ -174,15 +186,15 @@ test("aborts requests and stops polling on unmount", async () => {
   const signals = vi.mocked(fetch).mock.calls.map((call) => call[1]?.signal);
   view.unmount();
   expect(signals.every((signal) => signal?.aborted)).toBe(true);
-  await act(async () => {
-    vi.advanceTimersByTime(30_000);
-  });
-  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-test.each(["empty", "building", "failed"])(
-  "reports the %s index state without presenting metrics as a partial build",
-  async (state) => {
+test.each([
+  ["empty", "Index not built. Build it to start searching."],
+  ["failed", "Last build failed. Rebuild the index to search."],
+  ["building", "Building index. Searches wait until it finishes."],
+])(
+  "warns about the %s index while keeping the last completed metrics",
+  async (state, warning) => {
     vi.mocked(fetch).mockImplementation(async (url) =>
       response(
         url === "/api/health"
@@ -192,22 +204,18 @@ test.each(["empty", "building", "failed"])(
     );
     render(<App />);
     await flush();
-    expect(screen.getByText(`index: ${state}`)).toBeDefined();
-    expect(screen.getByText("Last completed build")).toBeDefined();
+    expect(status()).toContain(warning);
+    expect(screen.getByText("2,808")).toBeDefined();
   },
 );
 
-test("does not display old statistics as current after a poll fails", async () => {
-  vi.useFakeTimers();
+test("keeps the last statistics in place when a later request fails", async () => {
   render(<App />);
   await flush();
-  expect(screen.getByText("2,808")).toBeDefined();
   vi.mocked(fetch).mockRejectedValue(new Error("offline"));
-  await act(async () => {
-    vi.advanceTimersByTime(10_000);
-  });
-  expect(screen.queryByText("2,808")).toBeNull();
-  expect(screen.getByText("index: unavailable")).toBeDefined();
+  await showTab();
+  expect(screen.getByText("2,808")).toBeDefined();
+  expect(status()).toBe("Server unreachable.");
 });
 
 test("rejects malformed health responses", async () => {
@@ -216,8 +224,25 @@ test("rejects malformed health responses", async () => {
   );
   render(<App />);
   await flush();
-  expect(screen.getByText("backend: unavailable")).toBeDefined();
-  expect(screen.getByText("ollama: unknown")).toBeDefined();
+  expect(status()).toBe("Server unreachable.");
+});
+
+test("a local build replaces the not-built warning with the building notice", async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (url === "/api/health") return response({ status: "ok", ollama: true });
+    if (url === "/api/stats")
+      return response({ ...stats, index_state: "empty" });
+    return new Promise(() => {});
+  });
+  render(<App />);
+  await flush();
+  expect(status()).toBe("Index not built. Build it to start searching.");
+  fireEvent.submit(screen.getByRole("form", { name: "Index build" }));
+  await flush();
+  expect(status()).toContain(
+    "Building index. Searches wait until it finishes.",
+  );
+  expect(status()).not.toContain("Index not built");
 });
 
 test("explicit refresh supersedes pending requests and ignores their late responses", async () => {

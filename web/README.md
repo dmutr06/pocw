@@ -39,15 +39,20 @@ pnpm format
   independently loaded statistics resource; `onRefresh()` requests fresh health
   and statistics after a build. `src/hooks/useIndexBuild.ts` manages build requests.
   Current metrics explicitly describe the last completed build.
-- `src/hooks/useSystemStatus.ts` polls both endpoints independently every 10s,
-  starting immediately. Each request times out after 8s. Refresh/unmount aborts
-  requests, and superseded responses cannot overwrite current state. Failures
-  clear old values, display unavailable state, and retry on the next poll.
+- `src/hooks/useSystemStatus.ts` loads both endpoints once, after each build
+  (`refresh()`), and when the tab becomes visible again; it does not poll. Each
+  request times out after 8s. Refresh/unmount aborts requests, and superseded
+  responses cannot overwrite current state. A failure keeps the last values in
+  place (no layout jump) and raises a "Server unreachable" warning instead.
+- `src/components/StatusBar.tsx` is one quiet line that only lists what needs
+  attention: server unreachable, index not built or failed, index building
+  (with the spinner), or Ollama unavailable. Otherwise it says `ready`.
 - `src/api/status.ts` defines and validates the health/statistics response types.
 - `src/hooks/useTheme.ts` restores an explicit local preference, or initially
   uses the system theme. Storage restrictions do not prevent theme changes.
 - `src/index.css` defines shared semantic color tokens and base focus styles.
   Tailwind utilities use these tokens. The index panel stacks below results on
-  narrow screens; the status bar wraps instead of requiring horizontal scrolling.
+  narrow screens; the status line wraps instead of requiring horizontal scrolling.
+  Rows that fill in later reserve their height so content never jumps.
 
 Tests use mocked fetch and fake timers, with no live backend or model required.

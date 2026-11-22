@@ -6,8 +6,9 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { formatDuration, formatMs } from "../format";
 import { SEARCH_TIMEOUT_MS } from "../hooks/useSearch";
-import { formatMs, SearchPanel } from "./SearchPanel";
+import { SearchPanel } from "./SearchPanel";
 import { SPINNER_FRAMES, SPINNER_INTERVAL_MS } from "./Spinner";
 
 class Socket {
@@ -53,6 +54,9 @@ function submit(query = "parallel computing") {
   });
   fireEvent.submit(screen.getByRole("form", { name: "Search documents" }));
   return Socket.instances.at(-1) as Socket;
+}
+function row(label: string) {
+  return screen.getByText(label).closest("li")?.textContent ?? "";
 }
 function keyword() {
   fireEvent.click(screen.getByRole("radio", { name: "Keyword search" }));
@@ -111,10 +115,9 @@ test("renders ordered pipeline, submitted query, added terms, every result field
   expect(screen.queryByText("Searching…")).toBeNull();
   expect(screen.queryByTestId("spinner")).toBeNull();
   expect(screen.getByText("parallel computing")).toBeDefined();
-  expect(screen.getByText("1 result")).toBeDefined();
+  expect(row("results")).toBe(`results${"1"}${"12 ms search"}`);
   expect(screen.getByText("1001.txt")).toBeDefined();
   expect(screen.getByText("2.41")).toBeDefined();
-  expect(screen.getByText("12 ms search")).toBeDefined();
   expect(screen.getByText(resultData.results[0].snippet)).toBeDefined();
   expect(view.container.querySelector("img, b")).toBeNull();
   expect(socket.close).toHaveBeenCalledOnce();
@@ -135,10 +138,10 @@ test("fallback warns and continues without claiming successful expansion", () =>
     },
   });
   expect(screen.queryByText("added")).toBeNull();
-  expect(screen.getByText("Model unavailable <b>retry</b>")).toBeDefined();
+  expect(row("fallback")).toContain("Model unavailable <b>retry</b>");
   socket.event({ stage: "keyword_search", data: { results: [], time_ms: 0 } });
   socket.event({ stage: "done" });
-  expect(screen.getByText("No documents matched")).toBeDefined();
+  expect(row("results")).toContain("none");
 });
 
 test.each([1000, 1006])(
@@ -154,7 +157,7 @@ test.each([1000, 1006])(
     );
     expect(screen.queryByText("Searching…")).toBeNull();
     expect(screen.queryByText("1001.txt")).toBeNull();
-    expect(screen.queryByText("No documents matched")).toBeNull();
+    expect(screen.queryByText("results")).toBeNull();
     submit();
     expect(screen.queryByRole("alert")).toBeNull();
   },
@@ -322,13 +325,15 @@ test("keyword alternative uses REST, displays results and distinguishes empty fr
   await flush();
   expect(screen.queryByText("Expanding query…")).toBeNull();
   expect(screen.queryByText("added")).toBeNull();
-  expect(screen.getByText("12 ms")).toBeDefined();
+  expect(row("mode")).toContain("keyword search, no expansion");
+  expect(row("results")).toContain("12 ms");
+  expect(row("results")).not.toContain("search");
   expect(screen.getByText("1001.txt")).toBeDefined();
   vi.mocked(fetch).mockResolvedValueOnce(response({ results: [], time_ms: 1 }));
   submit();
   expect(screen.queryByText("1001.txt")).toBeNull();
   await flush();
-  expect(screen.getByText("No documents matched")).toBeDefined();
+  expect(row("results")).toContain("none");
   vi.mocked(fetch).mockResolvedValueOnce(
     response(
       { error: { code: "index_unavailable", message: "Build first" } },
@@ -340,7 +345,7 @@ test("keyword alternative uses REST, displays results and distinguishes empty fr
   expect(screen.getByRole("alert").textContent).toContain(
     "index_unavailable: Build first",
   );
-  expect(screen.queryByText("No documents matched")).toBeNull();
+  expect(screen.queryByText("results")).toBeNull();
 });
 
 test.each(["network", "invalid", "http", "json"])(
@@ -501,4 +506,32 @@ test("formats timings compactly", () => {
   expect(formatMs(0.1415)).toBe("0.1 ms");
   expect(formatMs(12)).toBe("12 ms");
   expect(formatMs(484.254833)).toBe("484 ms");
+  expect(formatDuration(999)).toBe("999 ms");
+  expect(formatDuration(8309.24)).toBe("8.3 s");
+});
+
+test("the log keeps three rows in every state, so nothing below it moves", () => {
+  render(<SearchPanel />);
+  const rows = () =>
+    screen.getByRole("list", { name: "Search pipeline" }).children.length;
+  expect(rows()).toBe(3);
+  const socket = submit();
+  expect(rows()).toBe(3);
+  socket.event(expansion);
+  expect(rows()).toBe(3);
+  socket.event({ stage: "keyword_search", data: resultData });
+  socket.event({ stage: "done" });
+  expect(rows()).toBe(3);
+  submit("   ");
+  expect(rows()).toBe(3);
+});
+
+test("uses words, not tick symbols, for stage results", () => {
+  render(<SearchPanel />);
+  const socket = submit();
+  socket.event(expansion);
+  socket.event({ stage: "keyword_search", data: resultData });
+  socket.event({ stage: "done" });
+  const log = screen.getByRole("list", { name: "Search pipeline" }).textContent;
+  expect(log).not.toMatch(/[✓✗!]/);
 });

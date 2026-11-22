@@ -7,6 +7,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-warn: var(--warn);
 }
 
 :root {
@@ -17,6 +18,7 @@
   --muted: #566159;
   --line: #8b958d;
   --accent: #24643a;
+  --warn: #8a5300;
 }
 
 :root[data-theme="dark"] {
@@ -27,6 +29,7 @@
   --muted: #a8b5a6;
   --line: #5e6d60;
   --accent: #a2cc92;
+  --warn: #e3b36a;
 }
 
 @layer base {
@@ -94,5 +97,17 @@
   .pipeline-line,
   .pipeline-line-in {
     animation: none;
+  }
+}
+
+/* Unlayered so it wins over the row's min-height utility. Added terms can wrap
+   on a phone; reserve their second line there so the results row below never
+   moves when expansion arrives. */
+.pipeline-log > li:nth-child(2) {
+  min-height: 3.2em;
+}
+@media (min-width: 40rem) {
+  .pipeline-log > li:nth-child(2) {
+    min-height: 1.6em;
   }
 }
