@@ -3,7 +3,14 @@ import type { SearchResults } from "../../api/search";
 export function ResultList({ results }: { results: SearchResults["results"] }) {
   if (results.length === 0) return null;
   return (
-    <ol className="space-y-3">
+    // On desktop the list fills the rest of the panel and scrolls on its own;
+    // on phones it flows with the page. Focusable so keyboards can scroll it.
+    <ol
+      aria-label="Search results"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard
+      tabIndex={0}
+      className="scroll-area space-y-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-3"
+    >
       {results.map((result, index) => (
         <li key={result.doc_id} className="pipeline-line-in">
           <div className="flex flex-wrap justify-between gap-x-4">

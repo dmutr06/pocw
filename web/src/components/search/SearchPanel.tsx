@@ -9,7 +9,7 @@ import { SearchForm } from "./SearchForm";
 export function SearchPanel() {
   const { state, search } = useSearch();
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 md:flex md:min-h-0 md:flex-col">
       <Panel
         title="Search"
         id="search"
@@ -18,7 +18,10 @@ export function SearchPanel() {
       >
         <SearchForm onSearch={search} />
       </Panel>
-      <Panel title="Results" className="min-h-64">
+      <Panel
+        title="Results"
+        className="min-h-64 md:flex md:min-h-0 md:flex-1 md:flex-col"
+      >
         <PipelineLog state={state} />
         {state.status === "completed" && state.results && (
           <ResultList results={state.results.results} />

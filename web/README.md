@@ -60,5 +60,8 @@ pnpm format
   Tailwind utilities use these tokens. The index panel stacks below results on
   narrow screens; the status line wraps instead of requiring horizontal scrolling.
   Rows that fill in later reserve their height so content never jumps.
+  On desktop (`md` and up) the card fills the viewport minus the page padding:
+  the results list and the index panel scroll inside it with a thin, square
+  `.scroll-area` scrollbar. On phones the page scrolls as usual.
 
 Tests use mocked fetch and fake timers, with no live backend or model required.

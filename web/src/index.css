@@ -111,3 +111,31 @@
     min-height: 1.6em;
   }
 }
+
+/* Thin, square scrollbar in the theme's line color, brighter on hover.
+   Chromium and Safari use the ::-webkit-scrollbar parts (square thumb);
+   Chromium would ignore them if scrollbar-color were set, so that property is
+   only for Firefox, which has no ::-webkit-scrollbar. */
+.scroll-area {
+  scrollbar-gutter: stable;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 0;
+}
+.scroll-area::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-area {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}

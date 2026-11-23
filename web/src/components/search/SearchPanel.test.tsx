@@ -535,3 +535,14 @@ test("uses words, not tick symbols, for stage results", () => {
   const log = screen.getByRole("list", { name: "Search pipeline" }).textContent;
   expect(log).not.toMatch(/[✓✗!]/);
 });
+
+test("results are a keyboard-scrollable, labelled region", () => {
+  render(<SearchPanel />);
+  const socket = submit();
+  socket.event(expansion);
+  socket.event({ stage: "keyword_search", data: resultData });
+  socket.event({ stage: "done" });
+  const list = screen.getByRole("list", { name: "Search results" });
+  expect(list.tabIndex).toBe(0);
+  expect(list.classList.contains("scroll-area")).toBe(true);
+});

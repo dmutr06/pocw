@@ -31,7 +31,7 @@ export function IndexPanel({
     <Panel
       title="Index"
       as="aside"
-      className="border-t border-line md:border-t-0 md:border-l"
+      className="scroll-area border-t border-line md:overflow-y-auto md:border-t-0 md:border-l"
     >
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 tabular-nums">
         <dt className="text-muted">Documents</dt>
