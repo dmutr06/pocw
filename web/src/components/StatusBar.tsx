@@ -1,6 +1,6 @@
 import type { Health, Stats } from "../api/status";
 import type { Resource } from "../hooks/useSystemStatus";
-import { Spinner } from "./Spinner";
+import { Notice } from "./ui";
 
 interface StatusBarProps {
   health: Resource<Health>;
@@ -29,18 +29,15 @@ export function StatusBar({ health, stats, building }: StatusBarProps) {
       className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 border-t border-line px-4 py-2 text-xs"
     >
       {building || state === "building" ? (
-        <span className="flex gap-2">
-          <Spinner />
-          Building index. Searches wait until it finishes.
-        </span>
+        <Notice busy>Building index. Searches wait until it finishes.</Notice>
       ) : null}
       {notices.map((notice) => (
-        <span key={notice} className="text-warn">
+        <Notice key={notice} tone="warn">
           {notice}
-        </span>
+        </Notice>
       ))}
       {loaded && !building && state !== "building" && notices.length === 0 && (
-        <span className="text-muted">ready</span>
+        <Notice>ready</Notice>
       )}
     </footer>
   );

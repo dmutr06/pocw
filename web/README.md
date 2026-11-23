@@ -32,7 +32,13 @@ pnpm format
 ## Component boundaries
 
 - `src/App.tsx` composes the header, `SearchPanel`, `IndexPanel`, and `StatusBar`.
-- `src/components/SearchPanel.tsx` owns the search/results column and pipeline UI.
+- `src/components/ui/` holds the shared building blocks: `Panel` (titled
+  region), `Button`, `TextInput`, `LogRow` (label column + value, fixed height),
+  `Notice` (one line of status or warning, optionally with the spinner) and
+  `Spinner`. Change a style here, not in each panel.
+- `src/components/search/` splits search into `SearchForm` (query and mode),
+  `PipelineLog` (the three-row stage log), `ResultList`, and `SearchPanel`,
+  which wires them to `useSearch`.
   It uses `src/hooks/useSearch.ts` for REST and WebSocket requests and retains
   `id="search"` as the keyboard skip-link target.
 - `src/components/IndexPanel.tsx` owns the sidebar. Its `stats` prop is the

@@ -3,7 +3,7 @@ import type { Stats } from "../api/status";
 import { formatCount, formatDuration } from "../format";
 import { useIndexBuild } from "../hooks/useIndexBuild";
 import type { Resource } from "../hooks/useSystemStatus";
-import { Spinner } from "./Spinner";
+import { Button, Notice, Panel, TextInput } from "./ui";
 
 export interface IndexPanelProps {
   stats: Resource<Stats>;
@@ -28,11 +28,11 @@ export function IndexPanel({
     metrics ? render(metrics) : "—";
   const message = validation ?? build.error;
   return (
-    <aside
-      aria-labelledby="index-title"
-      className="panel border-t border-line md:border-t-0 md:border-l"
+    <Panel
+      title="Index"
+      as="aside"
+      className="border-t border-line md:border-t-0 md:border-l"
     >
-      <h2 id="index-title">Index</h2>
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 tabular-nums">
         <dt className="text-muted">Documents</dt>
         <dd>{value((data) => formatCount(data.documents))}</dd>
@@ -65,7 +65,7 @@ export function IndexPanel({
           Worker count
         </label>
         <div className="mt-1 flex gap-2">
-          <input
+          <TextInput
             id="index-workers"
             type="number"
             min="1"
@@ -75,39 +75,34 @@ export function IndexPanel({
             disabled={busy}
             aria-invalid={validation ? true : undefined}
             aria-describedby="index-build-status"
-            className="w-20 min-w-0 flex-1 border border-line bg-canvas px-2 py-1 tabular-nums disabled:opacity-60"
+            className="w-20 flex-1 tabular-nums"
             onChange={(event) => {
               setWorkers(event.target.value);
               setValidation(null);
             }}
           />
-          <button
-            type="submit"
-            disabled={busy}
-            className="disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <Button type="submit" disabled={busy}>
             Build index
-          </button>
+          </Button>
         </div>
       </form>
       <div id="index-build-status" className="mt-2 min-h-[1.6em]">
         {busy ? (
-          <p role="status" className="flex gap-2 text-muted">
-            <Spinner />
+          <Notice role="status" busy>
             Building index…
-          </p>
+          </Notice>
         ) : message ? (
-          <p role="alert" className="text-warn">
+          <Notice role="alert" tone="warn">
             {message}
-          </p>
+          </Notice>
         ) : (
-          <p role="status" className="text-muted">
+          <Notice role="status">
             {build.result
               ? `Built ${formatCount(build.result.documents_indexed)} documents in ${formatDuration(build.result.time_ms)} with ${build.result.threads} workers.`
               : ""}
-          </p>
+          </Notice>
         )}
       </div>
-    </aside>
+    </Panel>
   );
 }

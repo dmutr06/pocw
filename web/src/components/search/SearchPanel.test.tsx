@@ -6,10 +6,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { formatDuration, formatMs } from "../format";
-import { SEARCH_TIMEOUT_MS } from "../hooks/useSearch";
+import { formatDuration, formatMs } from "../../format";
+import { SEARCH_TIMEOUT_MS } from "../../hooks/useSearch";
+import { SPINNER_FRAMES, SPINNER_INTERVAL_MS } from "../ui/Spinner";
 import { SearchPanel } from "./SearchPanel";
-import { SPINNER_FRAMES, SPINNER_INTERVAL_MS } from "./Spinner";
 
 class Socket {
   static instances: Socket[] = [];

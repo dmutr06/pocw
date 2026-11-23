@@ -1,6 +1,7 @@
 # Search
 
-`SearchPanel` owns the search form, pipeline, and ranked results. It needs no
+`SearchPanel` (`src/components/search/`) composes `SearchForm`, `PipelineLog`
+and `ResultList`. It needs no
 shell props or status changes. `useSearch` owns request lifetimes;
 `api/search.ts` validates response bodies and WebSocket messages.
 
