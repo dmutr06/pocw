@@ -3,8 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-ThreadPool::ThreadPool(std::size_t workers, std::size_t capacity)
-    : capacity_(capacity) {
+ThreadPool::ThreadPool(std::size_t workers, std::size_t capacity) : capacity_(capacity) {
     if (workers == 0 || capacity == 0) {
         throw std::invalid_argument("thread pool needs workers and queue capacity");
     }

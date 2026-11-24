@@ -51,7 +51,7 @@ private:
 
 constexpr auto long_timeout = std::chrono::seconds(10);
 
-}
+}  // namespace
 
 TEST_CASE("parse_expansion_terms keeps only new lowercase deduplicated terms") {
     const auto terms = parse_expansion_terms("Concurrency, multithreading, PARALLEL, concurrency",

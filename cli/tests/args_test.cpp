@@ -55,9 +55,11 @@ TEST_CASE("option terminator permits hyphen-prefixed queries") {
 }
 
 TEST_CASE("help is an option only before the terminator") {
-    for (const auto& args : std::vector<std::vector<std::string>>{
-             {"--help"}, {"-h"}, {"--server", "http://host:9000", "--help"},
-             {"--help", "--server", "http://host:9000"}}) {
+    for (const auto& args :
+         std::vector<std::vector<std::string>>{{"--help"},
+                                               {"-h"},
+                                               {"--server", "http://host:9000", "--help"},
+                                               {"--help", "--server", "http://host:9000"}}) {
         auto o = parse_args(args);
         REQUIRE(o);
         CHECK(o->help);
@@ -84,8 +86,8 @@ TEST_CASE("queries are trimmed and limited by utf8 character count") {
 
 TEST_CASE("server must be an http origin with an optional trailing slash") {
     for (const auto& url : {"", "https://host", "host:8080", "http://", "http://host/path",
-                            "http://user@host", "http://host?x", "http://host#x",
-                            "http://host:0", "http://host:65536", "http://host:no", "http://ho st"}) {
+                            "http://user@host", "http://host?x", "http://host#x", "http://host:0",
+                            "http://host:65536", "http://host:no", "http://ho st"}) {
         CAPTURE(url);
         CHECK_FALSE(parse_args({"--server", url, "query"}));
     }

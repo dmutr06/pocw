@@ -74,7 +74,7 @@ std::string error_code(const HttpResponse& response) {
     return std::string(body["error"]["code"].s());
 }
 
-}
+}  // namespace
 
 TEST_CASE("health reports status and ollama availability") {
     FakeSource source({});
@@ -244,8 +244,7 @@ TEST_CASE("search accepts a query at the length limit") {
     SearchService service(source, 2);
     Api api(service);
 
-    const auto body =
-        "{\"query\":\"" + std::string(512, 'a') + "\",\"mode\":\"keyword\"}";
+    const auto body = "{\"query\":\"" + std::string(512, 'a') + "\",\"mode\":\"keyword\"}";
     const auto response = api.search(body);
     CHECK(response.status == 503);
     CHECK(error_code(response) == "index_unavailable");
@@ -258,14 +257,12 @@ TEST_CASE("query limit counts characters, not bytes") {
 
     std::string at_limit;
     for (int i = 0; i < 512; ++i) at_limit += "é";
-    const auto accepted =
-        api.search("{\"query\":\"" + at_limit + "\",\"mode\":\"keyword\"}");
+    const auto accepted = api.search("{\"query\":\"" + at_limit + "\",\"mode\":\"keyword\"}");
     CHECK(accepted.status == 503);
 
     std::string over_limit;
     for (int i = 0; i < 513; ++i) over_limit += "é";
-    const auto rejected =
-        api.search("{\"query\":\"" + over_limit + "\",\"mode\":\"keyword\"}");
+    const auto rejected = api.search("{\"query\":\"" + over_limit + "\",\"mode\":\"keyword\"}");
     CHECK(rejected.status == 400);
     CHECK(error_code(rejected) == "invalid_request");
 }

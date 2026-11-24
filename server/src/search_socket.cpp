@@ -46,7 +46,7 @@ private:
 
 using SessionHandle = std::shared_ptr<Session>;
 
-}
+}  // namespace
 
 SearchSocket::SearchSocket(SearchPipeline& pipeline, ThreadPool& executor)
     : pipeline_(pipeline), executor_(executor) {}

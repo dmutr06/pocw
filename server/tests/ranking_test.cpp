@@ -45,7 +45,7 @@ bool is_valid_utf8(std::string_view text) {
     return true;
 }
 
-}
+}  // namespace
 
 TEST_CASE("ranks documents by term frequency") {
     const auto index = Index::build(
@@ -59,8 +59,7 @@ TEST_CASE("ranks documents by term frequency") {
 }
 
 TEST_CASE("uses document id as the deterministic tie-break") {
-    const auto index =
-        Index::build({{"b.txt", "same text"}, {"a.txt", "same text"}}, 2);
+    const auto index = Index::build({{"b.txt", "same text"}, {"a.txt", "same text"}}, 2);
     const auto results = rank(index, "same", 20, [](std::string_view) { return std::string{}; });
 
     REQUIRE(results.size() == 2);
@@ -70,8 +69,7 @@ TEST_CASE("uses document id as the deterministic tie-break") {
 }
 
 TEST_CASE("matches documents containing any query term") {
-    const auto index = Index::build(
-        {{"a.txt", "alpha"}, {"b.txt", "beta"}, {"c.txt", "gamma"}}, 1);
+    const auto index = Index::build({{"a.txt", "alpha"}, {"b.txt", "beta"}, {"c.txt", "gamma"}}, 1);
     const auto results =
         rank(index, "alpha beta", 20, [](std::string_view) { return std::string{}; });
 
@@ -94,12 +92,8 @@ TEST_CASE("deduplicates repeated query terms") {
 }
 
 TEST_CASE("applies the result limit after ranking") {
-    const auto index = Index::build({{"5.txt", "x"},
-                                     {"4.txt", "x"},
-                                     {"3.txt", "x"},
-                                     {"2.txt", "x"},
-                                     {"1.txt", "x"}},
-                                    3);
+    const auto index = Index::build(
+        {{"5.txt", "x"}, {"4.txt", "x"}, {"3.txt", "x"}, {"2.txt", "x"}, {"1.txt", "x"}}, 3);
     const auto results = rank(index, "x", 2, [](std::string_view) { return std::string{}; });
 
     REQUIRE(results.size() == 2);
@@ -118,8 +112,7 @@ TEST_CASE("returns no results for an empty or termless query") {
 
 TEST_CASE("snippets show a bounded window around the first match") {
     std::unordered_map<std::string, std::string> documents;
-    documents["a.txt"] = std::string(200, 'x') + "\n\nparallel COMPUTING " +
-                         std::string(200, 'y');
+    documents["a.txt"] = std::string(200, 'x') + "\n\nparallel COMPUTING " + std::string(200, 'y');
     const auto index = Index::build({{"a.txt", documents["a.txt"]}}, 1);
 
     std::size_t reads = 0;
@@ -179,14 +172,13 @@ TEST_CASE("expanded terms count less than original terms") {
         {"b.txt", "distributed processing systems"},
         {"c.txt", "unrelated"},
     };
-    const auto index = Index::build({{"a.txt", texts.at("a.txt")},
-                                     {"b.txt", texts.at("b.txt")},
-                                     {"c.txt", texts.at("c.txt")}},
-                                    1);
+    const auto index = Index::build(
+        {{"a.txt", texts.at("a.txt")}, {"b.txt", texts.at("b.txt")}, {"c.txt", texts.at("c.txt")}},
+        1);
 
-    const auto results = rank_expanded(index, "parallel computing",
-                                       {"distributed", "processing", "systems"}, 0.3, 10,
-                                       reader_for(texts));
+    const auto results =
+        rank_expanded(index, "parallel computing", {"distributed", "processing", "systems"}, 0.3,
+                      10, reader_for(texts));
 
     REQUIRE(results.size() == 2);
     CHECK(results[0].document_id == "a.txt");
@@ -203,8 +195,8 @@ TEST_CASE("an expanded term that repeats an original term keeps its full weight"
     const auto index = Index::build({{"a.txt", "whale"}, {"b.txt", "ocean"}}, 1);
 
     const auto plain = rank(index, "whale", 10, reader_for(texts));
-    const auto expanded = rank_expanded(index, "whale", {"whale", "Ocean"}, 0.3, 10,
-                                        reader_for(texts));
+    const auto expanded =
+        rank_expanded(index, "whale", {"whale", "Ocean"}, 0.3, 10, reader_for(texts));
 
     REQUIRE(plain.size() == 1);
     REQUIRE(expanded.size() == 2);

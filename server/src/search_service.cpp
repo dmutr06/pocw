@@ -27,13 +27,11 @@ BuildSummary SearchService::build(std::size_t threads) {
     try {
         const auto document_ids = documents_.list();
         auto index = Index::build(
-            document_ids,
-            [this](std::string_view id) { return documents_.read(id); },
-            threads);
+            document_ids, [this](std::string_view id) { return documents_.read(id); }, threads);
         const std::size_t documents_indexed = index.document_count();
-        const double elapsed = std::chrono::duration<double, std::milli>(
-                                   std::chrono::steady_clock::now() - started)
-                                   .count();
+        const double elapsed =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+                .count();
 
         auto published = std::make_shared<Index>(std::move(index));
         {
@@ -73,8 +71,7 @@ void SearchService::ensure_available() const {
 std::vector<SearchResult> SearchService::keyword_search(std::string_view query,
                                                         std::size_t limit) const {
     const auto index = published();
-    return rank(*index, query, limit,
-                [this](std::string_view id) { return documents_.read(id); });
+    return rank(*index, query, limit, [this](std::string_view id) { return documents_.read(id); });
 }
 
 std::vector<SearchResult> SearchService::expanded_search(

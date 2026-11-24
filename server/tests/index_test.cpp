@@ -75,7 +75,7 @@ std::vector<Document> make_corpus() {
     return documents;
 }
 
-}
+}  // namespace
 
 TEST_CASE("parallel build matches the single-worker reference") {
     const auto documents = make_corpus();

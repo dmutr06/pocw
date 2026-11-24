@@ -37,7 +37,7 @@ void write_file(const std::filesystem::path& path, std::string_view content) {
     output.write(content.data(), static_cast<std::streamsize>(content.size()));
 }
 
-}
+}  // namespace
 
 TEST_CASE("lists .txt documents in stable path order") {
     TempDirectory directory;

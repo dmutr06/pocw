@@ -108,15 +108,19 @@ bool parse_mode(const crow::json::rvalue& body, HttpResponse& error) {
 
 const char* state_name(IndexState state) {
     switch (state) {
-        case IndexState::empty: return "empty";
-        case IndexState::building: return "building";
-        case IndexState::ready: return "ready";
-        case IndexState::failed: return "failed";
+        case IndexState::empty:
+            return "empty";
+        case IndexState::building:
+            return "building";
+        case IndexState::ready:
+            return "ready";
+        case IndexState::failed:
+            return "failed";
     }
     return "empty";
 }
 
-}
+}  // namespace
 
 Api::Api(SearchService& service, std::function<bool()> ollama_available)
     : service_(service), ollama_available_(std::move(ollama_available)) {}
@@ -162,9 +166,9 @@ HttpResponse Api::search(std::string_view body) const {
     const auto started = std::chrono::steady_clock::now();
     try {
         const auto results = service_.keyword_search(query, result_limit);
-        const double elapsed = std::chrono::duration<double, std::milli>(
-                                   std::chrono::steady_clock::now() - started)
-                                   .count();
+        const double elapsed =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+                .count();
 
         crow::json::wvalue response;
         response["results"] = results_to_json(results);

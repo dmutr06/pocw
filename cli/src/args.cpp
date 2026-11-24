@@ -6,7 +6,8 @@
 namespace {
 bool valid_server(std::string& url) {
     if (!url.empty() && url.back() == '/') url.pop_back();
-    static const std::regex origin(R"(^http://([a-zA-Z0-9_.-]+|\[[a-fA-F0-9:.]+\])(:([0-9]{1,5}))?$)");
+    static const std::regex origin(
+        R"(^http://([a-zA-Z0-9_.-]+|\[[a-fA-F0-9:.]+\])(:([0-9]{1,5}))?$)");
     std::smatch match;
     if (!std::regex_match(url, match, origin)) return false;
     if (match[3].matched) {
@@ -15,7 +16,7 @@ bool valid_server(std::string& url) {
     }
     return true;
 }
-}
+}  // namespace
 
 std::optional<Options> parse_args(const std::vector<std::string>& args) {
     Options opts;
@@ -46,9 +47,8 @@ std::optional<Options> parse_args(const std::vector<std::string>& args) {
     const auto first = opts.query.find_first_not_of(" \t\r\n\f\v");
     if (first == std::string::npos) return std::nullopt;
     opts.query = opts.query.substr(first, opts.query.find_last_not_of(" \t\r\n\f\v") - first + 1);
-    const auto characters = std::count_if(opts.query.begin(), opts.query.end(), [](unsigned char c) {
-        return (c & 0xc0) != 0x80;
-    });
+    const auto characters = std::count_if(opts.query.begin(), opts.query.end(),
+                                          [](unsigned char c) { return (c & 0xc0) != 0x80; });
     if (characters > 512) return std::nullopt;
     return opts;
 }

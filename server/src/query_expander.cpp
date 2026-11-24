@@ -35,7 +35,7 @@ std::string make_prompt(const std::string& query) {
            query + "\nWords:";
 }
 
-}
+}  // namespace
 
 std::vector<std::string> parse_expansion_terms(std::string_view output, std::string_view query,
                                                std::size_t max_terms) {

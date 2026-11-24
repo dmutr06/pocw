@@ -36,7 +36,7 @@ struct Invocation {
         return run_cli({"--server", url, "parallel \"computing\"\n"}, out, err, timeout);
     }
 };
-}
+}  // namespace
 
 TEST_CASE("invalid usage prints only stderr and returns usage status") {
     Invocation call;
@@ -52,7 +52,9 @@ TEST_CASE("keyword request is json and ranked results retain server order") {
         std::lock_guard lock(captured);
         body = request.body;
         content_type = request.get_header_value("Content-Type");
-        response.set_content(R"({"results":[{"doc_id":"b.txt","score":2.5,"snippet":"first match"},{"doc_id":"a.txt","score":1,"snippet":"second match"}],"time_ms":12.5})", "application/json");
+        response.set_content(
+            R"({"results":[{"doc_id":"b.txt","score":2.5,"snippet":"first match"},{"doc_id":"a.txt","score":1,"snippet":"second match"}],"time_ms":12.5})",
+            "application/json");
     });
     Invocation call;
     CHECK(call.run(server.url) == 0);
@@ -61,7 +63,9 @@ TEST_CASE("keyword request is json and ranked results retain server order") {
     CHECK(body.find(R"("mode":"keyword")") != std::string::npos);
     CHECK(body.find(R"(parallel \"computing\")") != std::string::npos);
     CHECK(call.err.str().empty());
-    CHECK(call.out.str() == "1. b.txt (score: 2.50)\n   first match\n2. a.txt (score: 1.00)\n   second match\n2 results in 13 ms\n");
+    CHECK(call.out.str() ==
+          "1. b.txt (score: 2.50)\n   first match\n2. a.txt (score: 1.00)\n   second match\n2 "
+          "results in 13 ms\n");
 }
 
 TEST_CASE("empty results are successful and include timing") {
@@ -78,22 +82,32 @@ TEST_CASE("http failures report status and structured error without stdout") {
     for (int status : {400, 409, 500, 503}) {
         FakeServer server([status](const auto&, auto& response) {
             response.status = status;
-            response.set_content(R"({"error":{"code":"index_unavailable","message":"Build the index before searching"}})", "application/json");
+            response.set_content(
+                R"({"error":{"code":"index_unavailable","message":"Build the index before searching"}})",
+                "application/json");
         });
         Invocation call;
         CHECK(call.run(server.url) == 1);
         CHECK(call.out.str().empty());
         CHECK(call.err.str().find(std::to_string(status)) != std::string::npos);
-        CHECK(call.err.str().find("index_unavailable: Build the index before searching") != std::string::npos);
+        CHECK(call.err.str().find("index_unavailable: Build the index before searching") !=
+              std::string::npos);
     }
 }
 
 TEST_CASE("invalid responses fail without partial output or exceptions") {
     std::vector<std::string> bodies = {
-        "", "not json", "null", "[]", "{}", R"({"results":[],"time_ms":0}garbage)",
+        "",
+        "not json",
+        "null",
+        "[]",
+        "{}",
+        R"({"results":[],"time_ms":0}garbage)",
         R"({"results":[],"time_ms":"1"})",
-        R"({"results":[],"time_ms":-1})", R"({"results":[],"time_ms":1e999})",
-        R"({"results":{},"time_ms":0})", R"({"results":[{}],"time_ms":0})",
+        R"({"results":[],"time_ms":-1})",
+        R"({"results":[],"time_ms":1e999})",
+        R"({"results":{},"time_ms":0})",
+        R"({"results":[{}],"time_ms":0})",
         R"({"results":[{"doc_id":4,"score":1,"snippet":"x"}],"time_ms":0})",
         R"({"results":[{"doc_id":"a","score":"1","snippet":"x"}],"time_ms":0})",
         R"({"results":[{"doc_id":"a","score":1,"snippet":null}],"time_ms":0})",
@@ -108,7 +122,8 @@ TEST_CASE("invalid responses fail without partial output or exceptions") {
     }
     bodies.push_back(too_many + "]}");
     for (const auto& body : bodies) {
-        FakeServer server([&](const auto&, auto& response) { response.set_content(body, "application/json"); });
+        FakeServer server(
+            [&](const auto&, auto& response) { response.set_content(body, "application/json"); });
         Invocation call;
         CHECK(call.run(server.url) == 1);
         CHECK(call.out.str().empty());
@@ -172,12 +187,14 @@ TEST_CASE("periodic response bytes cannot evade the overall timeout") {
     bool release = false;
     const std::string body = std::string(100, ' ') + R"({"results":[],"time_ms":0})";
     FakeServer server([&](const auto&, auto& response) {
-        response.set_content_provider(body.size(), "application/json",
+        response.set_content_provider(
+            body.size(), "application/json",
             [&](std::size_t offset, std::size_t length, httplib::DataSink& sink) {
                 for (std::size_t i = offset; i < offset + length; ++i) {
                     if (!sink.write(body.data() + i, 1)) return false;
                     std::unique_lock lock(mutex);
-                    if (changed.wait_for(lock, std::chrono::milliseconds(20), [&] { return release; }))
+                    if (changed.wait_for(lock, std::chrono::milliseconds(20),
+                                         [&] { return release; }))
                         return false;
                 }
                 return true;
@@ -200,9 +217,12 @@ TEST_CASE("periodic response bytes cannot evade the overall timeout") {
 
 TEST_CASE("server strings cannot inject terminal commands or output lines") {
     FakeServer server([](const auto&, auto& response) {
-        response.set_content(R"({"results":[{"doc_id":"a\u001b[2J","score":1,"snippet":"line\nforged\tvalue"}],"time_ms":0})", "application/json");
+        response.set_content(
+            R"({"results":[{"doc_id":"a\u001b[2J","score":1,"snippet":"line\nforged\tvalue"}],"time_ms":0})",
+            "application/json");
     });
     Invocation call;
     CHECK(call.run(server.url) == 0);
-    CHECK(call.out.str() == "1. a\\x1b[2J (score: 1.00)\n   line\\x0aforged\\x09value\n1 result in 0.0 ms\n");
+    CHECK(call.out.str() ==
+          "1. a\\x1b[2J (score: 1.00)\n   line\\x0aforged\\x09value\n1 result in 0.0 ms\n");
 }

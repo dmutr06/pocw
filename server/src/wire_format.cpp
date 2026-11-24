@@ -12,12 +12,10 @@ std::size_t utf8_length(std::string_view text) {
     return characters;
 }
 
-}
+}  // namespace
 
 std::string trim_ascii(std::string_view text) {
-    const auto is_space = [](char c) {
-        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-    };
+    const auto is_space = [](char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; };
 
     std::size_t begin = 0;
     std::size_t end = text.size();

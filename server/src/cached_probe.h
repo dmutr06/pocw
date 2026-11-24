@@ -11,8 +11,9 @@ class CachedProbe {
 public:
     using Clock = std::function<std::chrono::steady_clock::time_point()>;
 
-    CachedProbe(std::function<bool()> probe, std::chrono::milliseconds ttl,
-                Clock clock = [] { return std::chrono::steady_clock::now(); });
+    CachedProbe(
+        std::function<bool()> probe, std::chrono::milliseconds ttl,
+        Clock clock = [] { return std::chrono::steady_clock::now(); });
 
     bool get();
 

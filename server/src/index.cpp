@@ -21,7 +21,7 @@ std::size_t shard_for(std::string_view term, std::size_t shard_count) {
     return std::hash<std::string_view>{}(term) % shard_count;
 }
 
-}
+}  // namespace
 
 Index Index::build(const std::vector<Document>& documents, std::size_t workers) {
     std::vector<std::string> document_ids;
@@ -30,8 +30,7 @@ Index Index::build(const std::vector<Document>& documents, std::size_t workers) 
         document_ids.push_back(document.id);
     }
     return build_impl(
-        document_ids,
-        [&documents](std::size_t document) { return documents[document].text; },
+        document_ids, [&documents](std::size_t document) { return documents[document].text; },
         workers);
 }
 

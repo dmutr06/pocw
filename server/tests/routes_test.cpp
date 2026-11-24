@@ -47,7 +47,7 @@ std::string error_code(const crow::response& response) {
     return std::string(body["error"]["code"].s());
 }
 
-}
+}  // namespace
 
 TEST_CASE("registered routes reach the api handlers") {
     Fixture fixture;
@@ -56,8 +56,8 @@ TEST_CASE("registered routes reach the api handlers") {
     CHECK(fixture.send(crow::HTTPMethod::Get, "/api/stats").code == 200);
     CHECK(fixture.send(crow::HTTPMethod::Post, "/api/index", R"({"threads":1})").code == 200);
 
-    const auto search =
-        fixture.send(crow::HTTPMethod::Post, "/api/search", R"({"query":"alpha","mode":"keyword"})");
+    const auto search = fixture.send(crow::HTTPMethod::Post, "/api/search",
+                                     R"({"query":"alpha","mode":"keyword"})");
     CHECK(search.code == 200);
 }
 

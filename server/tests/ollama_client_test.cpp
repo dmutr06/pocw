@@ -15,13 +15,13 @@ namespace {
 class FakeOllama {
 public:
     FakeOllama() {
-        server_.Post("/api/generate", [this](const httplib::Request& request,
-                                            httplib::Response& response) {
-            last_body = request.body;
-            if (gate.valid()) gate.wait();
-            response.status = generate_status;
-            response.set_content(generate_body, "application/json");
-        });
+        server_.Post("/api/generate",
+                     [this](const httplib::Request& request, httplib::Response& response) {
+                         last_body = request.body;
+                         if (gate.valid()) gate.wait();
+                         response.status = generate_status;
+                         response.set_content(generate_body, "application/json");
+                     });
         server_.Get("/api/tags", [](const httplib::Request&, httplib::Response& response) {
             response.set_content("{}", "application/json");
         });
@@ -58,7 +58,7 @@ OllamaConfig config_for(const FakeOllama& fake) {
     return config;
 }
 
-}
+}  // namespace
 
 TEST_CASE("generate returns the model response and sends a non-streaming request") {
     FakeOllama fake;

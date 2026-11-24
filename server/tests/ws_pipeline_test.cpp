@@ -81,7 +81,7 @@ struct Fixture {
     std::string stage(std::size_t i) { return std::string(messages.at(i)["stage"].s()); }
 };
 
-}
+}  // namespace
 
 TEST_CASE("pipeline streams expansion, search and done in order") {
     Fixture f("concurrency, locks");

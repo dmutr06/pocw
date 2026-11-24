@@ -14,9 +14,10 @@
 namespace {
 // Bound both allocation and recursive JSON parsing for an untrusted server.
 constexpr std::size_t max_response_bytes = 1024 * 1024;
-constexpr const char* usage = "usage: search [--server http://HOST[:PORT]] [--] QUERY\n"
-                             "       search --help | -h\n"
-                             "Use -- before a query beginning with '-'.\n";
+constexpr const char* usage =
+    "usage: search [--server http://HOST[:PORT]] [--] QUERY\n"
+    "       search --help | -h\n"
+    "Use -- before a query beginning with '-'.\n";
 
 crow::json::rvalue parse_response(const std::string& body) {
     if (body.size() > max_response_bytes) throw std::runtime_error("response too large");
@@ -24,16 +25,22 @@ crow::json::rvalue parse_response(const std::string& body) {
     bool quoted = false, escaped = false;
     for (char c : body) {
         if (quoted) {
-            if (escaped) escaped = false;
-            else if (c == '\\') escaped = true;
-            else if (c == '"') quoted = false;
-        } else if (c == '"') quoted = true;
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                quoted = false;
+        } else if (c == '"')
+            quoted = true;
         else if (c == '{' || c == '[') {
             if (++depth > 64) throw std::runtime_error("response nesting too deep");
-        } else if (c == '}' || c == ']') --depth;
+        } else if (c == '}' || c == ']')
+            --depth;
     }
     auto json = crow::json::load(body);
-    if (!json || json.t() != crow::json::type::Object) throw std::runtime_error("invalid JSON object");
+    if (!json || json.t() != crow::json::type::Object)
+        throw std::runtime_error("invalid JSON object");
     return json;
 }
 
@@ -47,7 +54,8 @@ std::string text(const crow::json::rvalue& value) {
             result += "\\x";
             result += hex[c >> 4];
             result += hex[c & 15];
-        } else result += static_cast<char>(c);
+        } else
+            result += static_cast<char>(c);
     }
     return result;
 }
@@ -61,8 +69,10 @@ double number(const crow::json::rvalue& value) {
 std::string format_ms(double ms) {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    if (ms < 10) output << std::fixed << std::setprecision(1) << ms;
-    else output << std::llround(ms);  // rounds halves up, like Math.round
+    if (ms < 10)
+        output << std::fixed << std::setprecision(1) << ms;
+    else
+        output << std::llround(ms);  // rounds halves up, like Math.round
     output << " ms";
     return output.str();
 }
@@ -83,8 +93,10 @@ std::string format_results(const crow::json::rvalue& json) {
                << text(result["snippet"]) << '\n';
     }
     const auto count = results.size();
-    if (count == 0) output << "No documents matched";
-    else output << count << (count == 1 ? " result" : " results");
+    if (count == 0)
+        output << "No documents matched";
+    else
+        output << count << (count == 1 ? " result" : " results");
     output << " in " << format_ms(time) << '\n';
     return output.str();
 }
@@ -99,7 +111,7 @@ std::string error_detail(const std::string& body) {
         return {};
     }
 }
-}
+}  // namespace
 
 int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostream& err,
             std::chrono::milliseconds timeout) {

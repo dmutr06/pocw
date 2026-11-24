@@ -16,7 +16,7 @@ void apply_timeout(httplib::Client& client, std::chrono::milliseconds timeout) {
     client.set_write_timeout(timeout);
 }
 
-}
+}  // namespace
 
 OllamaClient::OllamaClient(OllamaConfig config) : config_(std::move(config)) {}
 

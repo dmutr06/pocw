@@ -58,11 +58,11 @@ std::string normalize_whitespace(std::string_view text) {
 std::size_t find_term(std::string_view text, std::string_view term) {
     std::size_t position = text.find(term);
     while (position != std::string_view::npos) {
-        const bool starts_term = position == 0 || !is_ascii_alphanumeric(
-                                                       static_cast<unsigned char>(text[position - 1]));
+        const bool starts_term =
+            position == 0 || !is_ascii_alphanumeric(static_cast<unsigned char>(text[position - 1]));
         const std::size_t after = position + term.size();
-        const bool ends_term = after == text.size() || !is_ascii_alphanumeric(
-                                                          static_cast<unsigned char>(text[after]));
+        const bool ends_term =
+            after == text.size() || !is_ascii_alphanumeric(static_cast<unsigned char>(text[after]));
         if (starts_term && ends_term) return position;
         position = text.find(term, position + 1);
     }
@@ -115,8 +115,8 @@ struct WeightedTerm {
 
 std::vector<SearchResult> rank_weighted(const Index& index, const std::vector<WeightedTerm>& terms,
                                         const std::vector<std::string>& original,
-                                        const std::vector<std::string>& expanded,
-                                        std::size_t limit, const DocumentReader& read_document) {
+                                        const std::vector<std::string>& expanded, std::size_t limit,
+                                        const DocumentReader& read_document) {
     if (terms.empty() || limit == 0 || index.document_count() == 0) {
         return {};
     }
@@ -168,7 +168,7 @@ std::vector<std::string> distinct_terms(std::string_view text,
     return terms;
 }
 
-}
+}  // namespace
 
 std::vector<SearchResult> rank(const Index& index, std::string_view query, std::size_t limit,
                                const DocumentReader& read_document) {

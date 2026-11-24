@@ -57,7 +57,7 @@ private:
     mutable std::promise<void> listed_;
 };
 
-}
+}  // namespace
 
 TEST_CASE("build publishes the index and stats") {
     FakeSource source({{"a.txt", "alpha"}, {"b.txt", "beta"}});

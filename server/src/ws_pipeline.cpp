@@ -32,7 +32,7 @@ std::string expansion_message(const std::string& original, const ExpansionResult
     return stage_message("query_expansion", std::move(data));
 }
 
-}
+}  // namespace
 
 std::string stage_error(const std::string& code, const std::string& message) {
     crow::json::wvalue data;
@@ -72,11 +72,10 @@ SearchPipeline::Outcome SearchPipeline::run(std::string_view message, const Send
         if (!send(expansion_message(query, expansion))) return Outcome::disconnected;
 
         const auto started = std::chrono::steady_clock::now();
-        const auto results =
-            service_.expanded_search(query, expansion.added_terms, result_limit);
-        const double elapsed = std::chrono::duration<double, std::milli>(
-                                   std::chrono::steady_clock::now() - started)
-                                   .count();
+        const auto results = service_.expanded_search(query, expansion.added_terms, result_limit);
+        const double elapsed =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+                .count();
 
         crow::json::wvalue data;
         data["results"] = results_to_json(results);

@@ -15,9 +15,9 @@
 #include "ollama_client.h"
 #include "query_expander.h"
 #include "routes.h"
+#include "search_service.h"
 #include "search_socket.h"
 #include "ws_pipeline.h"
-#include "search_service.h"
 
 namespace {
 
@@ -35,7 +35,7 @@ int parse_port(const char* value) {
     return port;
 }
 
-}
+}  // namespace
 
 int main() {
     const int port = parse_port(std::getenv("PORT"));

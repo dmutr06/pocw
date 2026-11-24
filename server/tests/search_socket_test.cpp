@@ -84,7 +84,7 @@ std::shared_future<void> open_gate() {
     return gate.get_future().share();
 }
 
-}
+}  // namespace
 
 TEST_CASE("the websocket route streams the pipeline stages and closes") {
     Server server(open_gate());

@@ -16,8 +16,8 @@ class Api {
 public:
     // `ollama_available` backs the health response; it is called per request,
     // so it should be cheap (see CachedProbe).
-    explicit Api(SearchService& service,
-                 std::function<bool()> ollama_available = [] { return false; });
+    explicit Api(
+        SearchService& service, std::function<bool()> ollama_available = [] { return false; });
 
     HttpResponse health() const;
     HttpResponse build(std::string_view body);
