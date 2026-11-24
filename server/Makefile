@@ -22,12 +22,21 @@ TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
              build/obj/src/ranking.o build/obj/src/search_service.o \
              build/obj/src/directory_document_source.o build/obj/src/api.o
 
-.PHONY: build test clean
+.PHONY: build test clean format lint
+
+SOURCES := $(shell find src tests -name '*.cpp' -o -name '*.h')
+CLANG_FORMAT ?= $(or $(shell command -v clang-format),$(shell xcrun --find clang-format 2>/dev/null))
 
 build: build/server
 
 test: build/tests
 	./build/tests
+
+format:
+	$(CLANG_FORMAT) -i $(SOURCES)
+
+lint:
+	$(CLANG_FORMAT) --dry-run --Werror $(SOURCES)
 
 clean:
 	rm -rf build

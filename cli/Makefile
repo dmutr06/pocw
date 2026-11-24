@@ -13,13 +13,22 @@ APP_OBJS  := build/obj/args.o build/obj/client.o
 MAIN_OBJ  := build/obj/main.o
 TEST_OBJS := build/obj-tests/main.o build/obj-tests/args_test.o build/obj-tests/client_test.o
 
-.PHONY: build test clean
+.PHONY: build test clean format lint
+
+SOURCES := $(shell find src tests -name '*.cpp' -o -name '*.h')
+CLANG_FORMAT ?= $(or $(shell command -v clang-format),$(shell xcrun --find clang-format 2>/dev/null))
 
 build: search
 
 test: build/tests search
 	./build/tests
 	python3 tests/smoke_test.py
+
+format:
+	$(CLANG_FORMAT) -i $(SOURCES)
+
+lint:
+	$(CLANG_FORMAT) --dry-run --Werror $(SOURCES)
 
 clean:
 	rm -f search
