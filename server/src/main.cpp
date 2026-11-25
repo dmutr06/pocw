@@ -68,7 +68,8 @@ int main() {
 
     crow::SimpleApp app;
 
-    register_routes(app, api);
+    const char* web_env = std::getenv("WEB_DIR");
+    register_routes(app, api, web_env ? web_env : "web/dist");
     socket.attach(app);
 
     app.bindaddr(host).port(static_cast<std::uint16_t>(port)).multithreaded().run();

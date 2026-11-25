@@ -10,9 +10,33 @@ crow::response to_crow(const HttpResponse& source) {
     return response;
 }
 
+crow::response serve_file(Api& api, const std::filesystem::path& root, const std::string& name) {
+    std::error_code error;
+    const auto base = std::filesystem::canonical(root, error);
+    if (error) return to_crow(api.route_error(404));
+    const auto file = std::filesystem::canonical(base / name, error);
+    if (error) return to_crow(api.route_error(404));
+    const auto relative = file.lexically_relative(base);
+    if (relative.empty() || *relative.begin() == ".." ||
+        !std::filesystem::is_regular_file(file, error) || error) {
+        return to_crow(api.route_error(404));
+    }
+    crow::response response;
+    // The canonical path above is confined to the configured public directory.
+    response.set_static_file_info_unsafe(file.string());
+    return response;
+}
+
 }  // namespace
 
-void register_routes(crow::SimpleApp& app, Api& api) {
+void register_routes(crow::SimpleApp& app, Api& api, const std::filesystem::path& web_root) {
+    if (!web_root.empty()) {
+        CROW_ROUTE(app, "/")([&api, web_root] { return serve_file(api, web_root, "index.html"); });
+        CROW_ROUTE(app, "/assets/<path>")([&api, web_root](const std::string& path) {
+            return serve_file(api, web_root / "assets", path);
+        });
+    }
+
     CROW_ROUTE(app, "/api/health")([&api] { return to_crow(api.health()); });
 
     CROW_ROUTE(app, "/api/index")
