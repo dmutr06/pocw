@@ -1,0 +1,32 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:1b}
+    volumes:
+      - ${DATASET_DIR:-./dataset}:/app/dataset:ro
+    depends_on:
+      ollama:
+        condition: service_started
+
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:1b}
+    entrypoint: ["/bin/sh", "/usr/local/bin/start-ollama.sh"]
+    volumes:
+      - ollama_models:/root/.ollama
+      - ./docker/start-ollama.sh:/usr/local/bin/start-ollama.sh:ro
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  ollama_models:
