@@ -14,6 +14,7 @@ TEST_OBJS := build/obj/tests/main.o build/obj/tests/health_test.o \
              build/obj/tests/query_expander_test.o build/obj/tests/cached_probe_test.o \
              build/obj/tests/ollama_client_test.o \
              build/obj/tests/ws_pipeline_test.o build/obj/tests/search_socket_test.o \
+             build/obj/tests/hash_table_test.o \
              build/obj/src/routes.o build/obj/src/wire_format.o build/obj/src/ws_pipeline.o \
              build/obj/src/search_socket.o build/obj/src/query_expander.o \
              build/obj/src/ollama_client.o build/obj/src/cached_probe.o \
