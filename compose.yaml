@@ -9,8 +9,19 @@ services:
     volumes:
       - ${DATASET_DIR:-./dataset}:/app/dataset:ro
     depends_on:
+      dataset:
+        condition: service_completed_successfully
       ollama:
         condition: service_started
+
+  dataset:
+    image: curlimages/curl:8.11.1
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/usr/local/bin/fetch-dataset.sh"]
+    volumes:
+      - ${DATASET_DIR:-./dataset}:/dataset
+      - ./docker/fetch-dataset.sh:/usr/local/bin/fetch-dataset.sh:ro
+      - ./docker/dataset-manifest.tsv:/manifest.tsv:ro
 
   ollama:
     image: ollama/ollama:latest
