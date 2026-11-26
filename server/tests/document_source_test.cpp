@@ -63,3 +63,18 @@ TEST_CASE("reports an unreadable document") {
     DirectoryDocumentSource source(directory.path());
     CHECK_THROWS_AS(source.read("missing.txt"), std::runtime_error);
 }
+
+TEST_CASE("reads exact bytes, including empty and large documents") {
+    TempDirectory directory;
+    const std::string binary("line\r\nwith\0nul\xff", 15);
+    std::string large;
+    for (int i = 0; i < 200000; ++i) large += static_cast<char>('a' + i % 26);
+    write_file(directory.path() / "binary.txt", binary);
+    write_file(directory.path() / "empty.txt", "");
+    write_file(directory.path() / "large.txt", large);
+
+    DirectoryDocumentSource source(directory.path());
+    CHECK(source.read("binary.txt") == binary);
+    CHECK(source.read("empty.txt").empty());
+    CHECK(source.read("large.txt") == large);
+}

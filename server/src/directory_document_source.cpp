@@ -1,8 +1,11 @@
 #include "directory_document_source.h"
 
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <algorithm>
-#include <fstream>
-#include <sstream>
+#include <cerrno>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -32,15 +35,34 @@ std::vector<std::string> DirectoryDocumentSource::list() const {
 
 std::string DirectoryDocumentSource::read(std::string_view id) const {
     const auto path = root_ / std::filesystem::path(std::string(id));
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
-        throw std::runtime_error("document could not be read: " + std::string(id));
+    const auto fail = [&id]() -> std::runtime_error {
+        return std::runtime_error("document could not be read: " + std::string(id));
+    };
+
+    // Reads straight into a string sized from fstat: one copy from the page
+    // cache, no stream buffering. Keeps reading past that size if the file grew.
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) throw fail();
+    struct stat info{};
+    if (::fstat(fd, &info) != 0) {
+        ::close(fd);
+        throw fail();
     }
 
-    std::ostringstream contents;
-    contents << input.rdbuf();
-    if (input.bad()) {
-        throw std::runtime_error("document could not be read: " + std::string(id));
+    std::string contents(static_cast<std::size_t>(std::max<off_t>(info.st_size, 0)) + 1, '\0');
+    std::size_t length = 0;
+    for (;;) {
+        if (length == contents.size()) contents.resize(contents.size() * 2);
+        const ssize_t got = ::read(fd, contents.data() + length, contents.size() - length);
+        if (got < 0) {
+            if (errno == EINTR) continue;
+            ::close(fd);
+            throw fail();
+        }
+        if (got == 0) break;
+        length += static_cast<std::size_t>(got);
     }
-    return contents.str();
+    ::close(fd);
+    contents.resize(length);
+    return contents;
 }
