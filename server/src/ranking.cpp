@@ -121,16 +121,28 @@ std::vector<SearchResult> rank_weighted(const Index& index, const std::vector<We
         return {};
     }
 
+    // Okapi BM25: term frequency saturates (k1) and is normalized by document
+    // length relative to the average (b), so long documents that repeat one
+    // query term do not outrank documents that match the query better.
+    constexpr double k1 = 1.2;
+    constexpr double b = 0.75;
     const double document_count = static_cast<double>(index.document_count());
+    const double average_length =
+        std::max(1.0, static_cast<double>(index.total_tokens()) / document_count);
     std::vector<double> scores(index.document_count(), 0.0);
     for (const auto& [term, weight] : terms) {
         const auto& postings = index.postings(term);
         if (postings.empty()) continue;
 
         const double document_frequency = static_cast<double>(postings.size());
-        const double idf = std::log((document_count + 1.0) / (document_frequency + 1.0)) + 1.0;
+        const double idf = std::log(1.0 + (document_count - document_frequency + 0.5) /
+                                              (document_frequency + 0.5));
         for (const auto& posting : postings) {
-            scores[posting.document] += weight * static_cast<double>(posting.frequency) * idf;
+            const double frequency = static_cast<double>(posting.frequency);
+            const double length =
+                static_cast<double>(index.document_length(posting.document)) / average_length;
+            scores[posting.document] +=
+                weight * idf * frequency * (k1 + 1.0) / (frequency + k1 * (1.0 - b + b * length));
         }
     }
 

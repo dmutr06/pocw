@@ -168,7 +168,7 @@ TEST_CASE("reads snippets only for returned results") {
 
 TEST_CASE("expanded terms count less than original terms") {
     const std::unordered_map<std::string, std::string> texts = {
-        {"a.txt", "parallel computing"},
+        {"a.txt", "parallel computing today"},
         {"b.txt", "distributed processing systems"},
         {"c.txt", "unrelated"},
     };
@@ -183,7 +183,8 @@ TEST_CASE("expanded terms count less than original terms") {
     REQUIRE(results.size() == 2);
     CHECK(results[0].document_id == "a.txt");
     CHECK(results[1].document_id == "b.txt");
-    // Same idf for every term here, so b scores 3 * 0.3 of a single original term.
+    // Same idf and document length for every matching term here, so b scores
+    // 3 * 0.3 of a single original term.
     CHECK(results[1].score == doctest::Approx(results[0].score / 2.0 * 3.0 * 0.3));
 }
 
@@ -232,4 +233,36 @@ TEST_CASE("without expanded terms rank_expanded matches rank") {
         CHECK(plain[i].score == doctest::Approx(expanded[i].score));
         CHECK(plain[i].snippet == expanded[i].snippet);
     }
+}
+
+TEST_CASE("a shorter document outranks a longer one with the same term frequency") {
+    std::string long_text = "alpha";
+    for (int i = 0; i < 99; ++i) long_text += " filler" + std::to_string(i);
+    const auto index =
+        Index::build({{"a.txt", long_text}, {"b.txt", "alpha one two three four"}}, 1);
+    const auto results = rank(index, "alpha", 20, [](std::string_view) { return std::string{}; });
+
+    REQUIRE(results.size() == 2);
+    CHECK(results[0].document_id == "b.txt");
+    CHECK(results[0].score > results[1].score);
+}
+
+TEST_CASE("matching a rare query term beats repeating a common one") {
+    std::string repeated;
+    for (int i = 0; i < 20; ++i) repeated += "alpha ";
+    std::string both = "alpha beta";
+    for (int i = 0; i < 18; ++i) both += " pad" + std::to_string(i);
+    std::vector<Document> documents = {{"a.txt", repeated}, {"b.txt", both}};
+    for (int i = 0; i < 4; ++i) {
+        std::string common = "alpha";
+        for (int j = 0; j < 19; ++j) common += " other" + std::to_string(i * 19 + j);
+        documents.push_back({"c" + std::to_string(i) + ".txt", common});
+    }
+    const auto index = Index::build(documents, 1);
+    const auto results =
+        rank(index, "alpha beta", 20, [](std::string_view) { return std::string{}; });
+
+    REQUIRE(results.size() == 6);
+    CHECK(results[0].document_id == "b.txt");
+    CHECK(results[1].document_id == "a.txt");
 }

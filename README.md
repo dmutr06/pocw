@@ -97,7 +97,7 @@ Run from the repository root so the default `WEB_DIR=web/dist` finds the built U
 ## How it works
 
 - Documents are `.txt` files; a document ID is its path relative to the dataset root, such as `1001.txt`.
-- Tokens are lowercase ASCII alphanumerics. Ranking is TF-IDF with OR matching; the top 20 results are returned.
+- Tokens are lowercase ASCII alphanumerics. Ranking is BM25 (k1 = 1.2, b = 0.75) with OR matching; the top 20 results are returned.
 - `POST /api/index` builds the inverted index on a custom thread pool with the requested number of workers. Workers read and tokenize documents and add their postings to a custom concurrent hash map: 16 shards, each an open-addressing hash table behind its own read/write lock, with one lock acquisition per shard per document. The finished index is immutable, so searches read it without locks.
 - Keyword search never needs Ollama. WebSocket search first asks Ollama for extra terms, and falls back to the original query with a warning if that fails.
 

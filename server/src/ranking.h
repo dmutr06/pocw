@@ -16,7 +16,7 @@ struct SearchResult {
 
 using DocumentReader = std::function<std::string(std::string_view)>;
 
-// TF-IDF over OR-matched query terms. Results are ordered by score descending,
+// BM25 (k1 = 1.2, b = 0.75) over OR-matched query terms. Results are ordered by score descending,
 // then document ID ascending, and cut to `limit`.
 std::vector<SearchResult> rank(const Index& index, std::string_view query, std::size_t limit,
                                const DocumentReader& read_document);
