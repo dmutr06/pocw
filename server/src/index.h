@@ -1,13 +1,13 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
+
+#include "hash_table.h"
 
 struct Document {
     std::string id;
@@ -21,8 +21,9 @@ struct Posting {
     bool operator==(const Posting&) const = default;
 };
 
-// Immutable inverted index. Terms are split across independently locked
-// shards while building; postings are sorted by document index afterwards.
+// Immutable inverted index. While building, terms live in a ConcurrentMap of
+// independently locked shards; afterwards the shards are frozen into plain
+// HashTables that searches read without locks. Postings are sorted by document.
 class Index {
 public:
     // Parallel build with the same observable result for any worker count.
@@ -52,11 +53,9 @@ private:
                             std::size_t workers);
 
     static constexpr std::size_t shard_count = 16;
-    using PostingMap = std::unordered_map<std::string, std::vector<Posting>>;
-    using Shards = std::array<PostingMap, shard_count>;
 
     std::vector<std::string> document_ids_;
     std::vector<std::uint32_t> document_lengths_;
-    Shards shards_;
+    std::vector<HashTable<std::vector<Posting>>> shards_;
     std::size_t total_tokens_ = 0;
 };

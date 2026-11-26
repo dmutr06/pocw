@@ -98,6 +98,21 @@ TEST_CASE("parallel build matches the single-worker reference") {
     }
 }
 
+TEST_CASE("every worker count produces the single-worker index") {
+    const auto documents = make_corpus();
+    const auto single = Index::build(documents, 1);
+
+    for (const std::size_t workers : {2u, 3u, 5u, 16u, 64u}) {
+        CAPTURE(workers);
+        const auto parallel = Index::build(documents, workers);
+        REQUIRE(parallel.terms() == single.terms());
+        CHECK(parallel.total_tokens() == single.total_tokens());
+        for (const auto& term : single.terms()) {
+            CHECK(parallel.postings(term) == single.postings(term));
+        }
+    }
+}
+
 TEST_CASE("rejects zero workers") {
     CHECK_THROWS_AS(Index::build({}, 0), std::invalid_argument);
 }
