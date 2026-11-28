@@ -106,6 +106,7 @@ TEST_CASE("invalid responses fail without partial output or exceptions") {
         R"({"results":[],"time_ms":"1"})",
         R"({"results":[],"time_ms":-1})",
         R"({"results":[],"time_ms":1e999})",
+        R"({"results":[],"time_ms":1.7976931348623157e308})",
         R"({"results":{},"time_ms":0})",
         R"({"results":[{}],"time_ms":0})",
         R"({"results":[{"doc_id":4,"score":1,"snippet":"x"}],"time_ms":0})",

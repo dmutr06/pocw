@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -61,9 +62,13 @@ std::string text(const crow::json::rvalue& value) {
 }
 
 double number(const crow::json::rvalue& value) {
-    if (value.t() != crow::json::type::Number || !std::isfinite(value.d()))
+    if (value.t() != crow::json::type::Number) throw std::runtime_error("expected number");
+    // Crow parses via iostreams, which turn an overflow into infinity on libc++ but into
+    // the largest double on libstdc++. Reject both so out-of-range input fails everywhere.
+    const double result = value.d();
+    if (!(std::abs(result) < std::numeric_limits<double>::max()))
         throw std::runtime_error("expected finite number");
-    return value.d();
+    return result;
 }
 
 std::string format_ms(double ms) {
