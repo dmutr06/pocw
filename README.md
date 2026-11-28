@@ -149,7 +149,3 @@ sh docker/fetch-dataset-test.sh
 ```
 
 Give Docker at least 6 GiB of memory: the in-memory index and the model do not fit in the 2 GiB default.
-
-## Status
-
-Under development.
